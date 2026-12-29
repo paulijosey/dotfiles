@@ -35,8 +35,8 @@ PanelWindow {
         active: root.barExpanded || root.calendarOpen || root.audioMenuOpen
         onCleared: {
             root.calendarOpen = false
-            if (root.volumeRef)
-                root.volumeRef.closeOutputMenu()
+            if (root.audioRef)
+                root.audioRef.closeDeviceMenu()
             root.barExpanded = false
         }
     }
@@ -50,7 +50,7 @@ PanelWindow {
         enabled: root.calendarOpen || root.audioMenuOpen
         onActivated: {
             if (root.audioMenuOpen)
-                root.volumeRef.closeOutputMenu()
+                root.audioRef.closeDeviceMenu()
             else
                 root.calendarOpen = false
         }
@@ -79,7 +79,7 @@ PanelWindow {
         "pill":   { "collapsedWidth": 0, "expandedWidth": 680, "radius": 12, "animationDuration": 350 },
         "modules":{ "left": ["terminal", "workspaces", "clipboard"],
                     "center": ["launcher", "clock", "swaync"],
-                    "right": ["updates", "battery", "powerprofile", "volume", "systemtray", "logo", "power"] },
+                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "systemtray", "logo", "power"] },
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
@@ -358,8 +358,32 @@ PanelWindow {
     // the bar carries it rather than depending on a separate calendar window.
     property bool calendarOpen: false
     property bool audioMenuOpen: false
-    property var volumeRef: null
+    // The volume or microphone module that last opened the device menu.
+    property var audioRef: null
     property var audioSinkAvailability: ({})
+    readonly property bool audioMenuInput: audioRef !== null && audioRef.input
+    readonly property var audioDefaultDevice: audioMenuInput
+        ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink
+
+    // Both modules share one menu: opening it from one closes the other's.
+    function updateAudioMenu(module): void {
+        if (module.deviceMenuOpen) {
+            let previous = audioRef
+            audioRef = module
+            if (previous && previous !== module)
+                previous.closeDeviceMenu()
+            refreshAudioSinkAvailability()
+        }
+        if (audioRef === module)
+            audioMenuOpen = module.deviceMenuOpen
+    }
+
+    function releaseAudioMenu(module): void {
+        if (audioRef !== module)
+            return
+        audioRef = null
+        audioMenuOpen = false
+    }
 
     function audioSinkIsAvailable(name: string): bool {
         // Keep sinks visible until PipeWire/PulseAudio reports port availability.
@@ -387,7 +411,7 @@ PanelWindow {
 
     function updateAudioSinkAvailability(raw: string): void {
         let next = {}
-        let sinks = raw.split(/(?=^Sink #\d+)/m)
+        let sinks = raw.split(/(?=^(?:Sink|Source) #\d+)/m)
         for (let block of sinks) {
             let nameMatch = block.match(/^\s*Name:\s*(.+)$/m)
             if (!nameMatch)
@@ -409,7 +433,7 @@ PanelWindow {
 
     Process {
         id: audioSinkAvailabilityProcess
-        command: ["pactl", "list", "sinks"]
+        command: ["bash", "-c", "pactl list sinks; pactl list sources"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: root.updateAudioSinkAvailability(this.text)
@@ -470,21 +494,18 @@ PanelWindow {
         VolumeModule {
             id: volumeModule
             settingsCommand: root.settings.volume.settingsCommand
-            Component.onCompleted: root.volumeRef = volumeModule
-            Component.onDestruction: {
-                if (root.volumeRef === volumeModule) {
-                    root.volumeRef = null
-                    root.audioMenuOpen = false
-                }
-            }
-            Connections {
-                target: volumeModule
-                function onOutputMenuOpenChanged() {
-                    root.audioMenuOpen = volumeModule.outputMenuOpen
-                    if (root.audioMenuOpen)
-                        root.refreshAudioSinkAvailability()
-                }
-            }
+            onDeviceMenuOpenChanged: root.updateAudioMenu(volumeModule)
+            Component.onDestruction: root.releaseAudioMenu(volumeModule)
+        }
+    }
+    Component {
+        id: cMicrophone
+        VolumeModule {
+            id: microphoneModule
+            input: true
+            settingsCommand: root.settings.volume.settingsCommand
+            onDeviceMenuOpenChanged: root.updateAudioMenu(microphoneModule)
+            Component.onDestruction: root.releaseAudioMenu(microphoneModule)
         }
     }
     Component {
@@ -517,6 +538,7 @@ PanelWindow {
         "power":      cPower,
         "updates":      cUpdates,
         "volume":       cVolume,
+        "microphone":   cMicrophone,
         "battery":      cBattery,
         "powerprofile": cPowerProfile
     })
@@ -618,9 +640,9 @@ PanelWindow {
             ? root.navItems[root.focusIndex] : null
         if (m && m !== root.clockRef)
             root.calendarOpen = false
-        // Likewise any module other than the volume one closes its output menu.
-        if (m && m !== root.volumeRef && root.volumeRef)
-            root.volumeRef.closeOutputMenu()
+        // Likewise any module other than the one that opened it closes the device menu.
+        if (m && m !== root.audioRef && root.audioRef)
+            root.audioRef.closeDeviceMenu()
         if (m)
             m.activate()
         // Collapse so the keyboard is handed back to the (possibly newly
@@ -771,7 +793,7 @@ PanelWindow {
     }
 
     // A click anywhere in this window that is not on a panel or on a module
-    // closes the calendar and the audio output menu (the focus grab only covers
+    // closes the calendar and the audio device menu (the focus grab only covers
     // clicks in other windows). Declared before the pill and the panels so they
     // get the click first.
     MouseArea {
@@ -780,8 +802,8 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: {
             root.calendarOpen = false
-            if (root.volumeRef)
-                root.volumeRef.closeOutputMenu()
+            if (root.audioRef)
+                root.audioRef.closeDeviceMenu()
         }
     }
 
@@ -1061,21 +1083,21 @@ PanelWindow {
         height: outputList.contentHeight + 12
 
         x: {
-            if (!root.volumeRef)
+            if (!root.audioRef)
                 return 8
             // The audio module is loaded into a Loader in rightArea; sum those
             // parent offsets explicitly so the panel uses statusbar-window
             // coordinates (mapToItem on the layer-shell window can report 0,0).
-            let host = root.volumeRef.parent
-            let px = pill.x + rightArea.x + (host ? host.x : 0) + root.volumeRef.x
+            let host = root.audioRef.parent
+            let px = pill.x + rightArea.x + (host ? host.x : 0) + root.audioRef.x
             return Math.round(Math.max(8, Math.min(root.width - width - 8, px)))
         }
         y: {
-            if (!root.volumeRef)
+            if (!root.audioRef)
                 return 0
-            let host = root.volumeRef.parent
+            let host = root.audioRef.parent
             return Math.round(pill.y + rightArea.y + (host ? host.y : 0)
-                + root.volumeRef.y + root.volumeRef.height + 6)
+                + root.audioRef.y + root.audioRef.height + 6)
         }
 
         Rectangle {
@@ -1100,18 +1122,18 @@ PanelWindow {
             clip: true
             spacing: 2
 
-            // Only available output devices. Filtering here rather than
+            // Only available devices of the kind the menu was opened for. Filtering here rather than
             // collapsing the other nodes' rows to zero height keeps the list
             // spacing from piling up as gaps between the entries.
             model: Pipewire.nodes.values.filter(node =>
-                node.isSink && !node.isStream && node.audio !== null
+                node.isSink !== root.audioMenuInput && !node.isStream && node.audio !== null
                 && root.audioSinkIsAvailable(node.name))
             delegate: Rectangle {
                 required property var modelData
                 width: outputList.width
                 height: 36
                 radius: 7
-                color: modelData === Pipewire.defaultAudioSink
+                color: modelData === root.audioDefaultDevice
                     || rowMouse.containsMouse ? Theme.primary : "transparent"
 
                 Text {
@@ -1119,7 +1141,7 @@ PanelWindow {
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
                     text: root.audioSinkLabel(modelData)
-                    color: modelData === Pipewire.defaultAudioSink || rowMouse.containsMouse
+                    color: modelData === root.audioDefaultDevice || rowMouse.containsMouse
                         ? Theme.background
                         : Theme.primary
                     font.family: Theme.fontFamily
@@ -1134,8 +1156,8 @@ PanelWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (root.volumeRef)
-                            root.volumeRef.selectSink(modelData)
+                        if (root.audioRef)
+                            root.audioRef.selectDevice(modelData)
                     }
                 }
             }
@@ -1145,8 +1167,8 @@ PanelWindow {
             // everything the dropdown does not cover. Hidden, divider included,
             // when that setting is empty.
             footer: Item {
-                readonly property bool shown: root.volumeRef !== null
-                    && root.volumeRef.settingsCommand !== ""
+                readonly property bool shown: root.audioRef !== null
+                    && root.audioRef.settingsCommand !== ""
                 visible: shown
                 width: outputList.width
                 height: shown ? 47 : 0
@@ -1185,8 +1207,8 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (root.volumeRef)
-                                root.volumeRef.openSettings()
+                            if (root.audioRef)
+                                root.audioRef.openSettings()
                         }
                     }
                 }
