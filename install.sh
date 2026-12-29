@@ -12,9 +12,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 echo ":: Installing packages"
-# libpulse provides pactl for the volume keys, with PulseAudio as well as PipeWire
+# The status bar reads the volume from PipeWire; pacman asks before replacing PulseAudio.
+# libpulse provides pactl for the volume keys.
 sudo pacman -Syu --needed base-devel git make curl jq gum hyprland libpulse playerctl \
-    nextcloud-client signal-desktop docker docker-compose docker-buildx
+    pipewire-pulse pipewire-alsa wireplumber nextcloud-client signal-desktop docker docker-compose docker-buildx
 
 aur=$(command -v yay || command -v paru || true)
 if [ -z "$aur" ]; then
