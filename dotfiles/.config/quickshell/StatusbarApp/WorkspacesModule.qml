@@ -27,8 +27,13 @@ RowLayout {
     // which ~/.config/hypr/displays.lua sets per display ("2-1").
     readonly property var workspaceIds: Hyprland.workspaces.values
         .filter(w => w.id > 0)
-        .sort((x, y) => (Number(x.name) || x.id) - (Number(y.name) || y.id))
+        .sort((x, y) => sortKey(x) - sortKey(y))
         .map(w => w.id)
+
+    // Order as shown: "1-4" before "2-1", and plain numbers by value.
+    function sortKey(w: var): int {
+        return w.name.split("-").reduce((key, part) => key * 100 + Number(part), 0) || w.id
+    }
 
     // The live Hyprland workspace for an id, or null when it is empty (Hyprland
     // only tracks workspaces that hold windows or are focused).

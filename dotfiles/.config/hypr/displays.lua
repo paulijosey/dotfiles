@@ -1,5 +1,6 @@
 -- Workspaces per display: display D owns IDs (D-1)*10+1 to (D-1)*10+10, shown as "D-1" to "D-10".
--- The ID says where a workspace belongs, so it can return there after a replug.
+-- The ID says where a workspace belongs, so it can return there after a replug. The name only counts
+-- connected displays: workspaces of unplugged ones take free numbers on the display they are on.
 
 -- Known displays, left to right, from .env; others get the lowest free number
 local env = require("env")
@@ -8,7 +9,7 @@ while env["DISPLAY_" .. #known + 1] do table.insert(known, env["DISPLAY_" .. #kn
 
 local number_of = {} -- monitor name -> display number
 local shown = {}     -- display number -> workspace ID last visible there
-local solo           -- workspace ID -> plain number, only while a single display is connected
+local slot = {}      -- workspace ID -> number shown on the display it is on
 
 local function display_of(id) return (id - 1) // 10 + 1 end
 
@@ -39,38 +40,56 @@ local function home_of(id)
     end
 end
 
--- With a single display, workspaces are just numbered 1, 2, 3...: its own keep their number and
--- those of unplugged displays fill the free ones
-local function number_solo()
-    local mons = hl.get_monitors()
-    if #mons ~= 1 then solo = nil return end
-    local d, old, used, ids = number_of[mons[1].name] or 1, solo or {}, {}, {}
-    solo = {}
+-- Workspaces on the given monitor: its own, and those parked there while their display is unplugged
+local function workspaces_on(name)
+    local ids = {}
     for _, ws in ipairs(hl.get_workspaces()) do
-        if ws.id and ws.id > 0 then table.insert(ids, ws.id) end
+        if ws.id and ws.id > 0 and (home_of(ws.id) or ws.monitor and ws.monitor.name) == name then
+            table.insert(ids, ws.id)
+        end
     end
     table.sort(ids)
-    local function take(id, n) solo[id], used[n] = n, true end
-    for _, id in ipairs(ids) do
-        if display_of(id) == d then take(id, (id - 1) % 10 + 1) end
-    end
-    for _, id in ipairs(ids) do
-        if not solo[id] and old[id] and not used[old[id]] then take(id, old[id]) end
-    end
-    local n = 1
-    for _, id in ipairs(ids) do
-        if not solo[id] then
-            while used[n] do n = n + 1 end
-            take(id, n)
+    return ids
+end
+
+-- A display's own workspaces keep their number, parked ones fill the free numbers
+local function number_workspaces()
+    local old = slot
+    slot = {}
+    for name, d in pairs(number_of) do
+        local ids, used = workspaces_on(name), {}
+        local function take(id, n) slot[id], used[n] = n, true end
+        for _, id in ipairs(ids) do
+            if display_of(id) == d then take(id, (id - 1) % 10 + 1) end
+        end
+        for _, id in ipairs(ids) do
+            if not slot[id] and old[id] and not used[old[id]] then take(id, old[id]) end
+        end
+        local n = 1
+        for _, id in ipairs(ids) do
+            if not slot[id] then
+                while used[n] do n = n + 1 end
+                take(id, n)
+            end
         end
     end
 end
 
+-- Position among the connected displays, or nothing if there is only one
+local function prefix_of(name)
+    local position, count = 1, 0
+    for _, d in pairs(number_of) do
+        count = count + 1
+        if d < number_of[name] then position = position + 1 end
+    end
+    return count > 1 and position .. "-" or ""
+end
+
 local function label_all()
-    number_solo()
+    number_workspaces()
     for _, ws in ipairs(hl.get_workspaces()) do
-        if ws.id and ws.id > 0 then
-            local name = solo and tostring(solo[ws.id]) or (display_of(ws.id) .. "-" .. (ws.id - 1) % 10 + 1)
+        if slot[ws.id] then
+            local name = prefix_of(home_of(ws.id) or ws.monitor.name) .. slot[ws.id]
             if ws.name ~= name then hl.dispatch(hl.dsp.workspace.rename({ workspace = ws.id, name = name })) end
         end
     end
@@ -145,38 +164,21 @@ hl.on("workspace.active", remember)
 
 -- Nth workspace of the focused display
 local function nth(n)
-    number_solo()
-    for id, number in pairs(solo or {}) do
-        if number == n then return id end
+    local name = hl.get_active_monitor().name
+    number_workspaces()
+    for _, id in ipairs(workspaces_on(name)) do
+        if slot[id] == n then return id end
     end
-    return ((number_of[hl.get_active_monitor().name] or 1) - 1) * 10 + n
+    return ((number_of[name] or 1) - 1) * 10 + n
 end
 
 -- Previous/next workspace on the focused display, including one empty one at the end
 local function neighbour(step)
-    local mon, active = hl.get_active_monitor(), hl.get_active_workspace()
-    number_solo()
-    if solo then
-        local last, target = 0, active and solo[active.id] and solo[active.id] + step
-        for _, number in pairs(solo) do last = math.max(last, number) end
-        if not target or target < 1 or target > math.max(last, math.min(last + 1, 10)) then return end
-        return nth(target)
-    end
-    local d, last, ids = number_of[mon.name] or 1, 0, {}
-    for _, ws in ipairs(hl.get_workspaces()) do
-        if ws.id and ws.id > 0 and ws.monitor and ws.monitor.name == mon.name then
-            if display_of(ws.id) == d then
-                last = math.max(last, (ws.id - 1) % 10 + 1)
-            else
-                table.insert(ids, ws.id) -- parked here while its own display is unplugged
-            end
-        end
-    end
-    for n = 1, math.min(last + 1, 10) do table.insert(ids, (d - 1) * 10 + n) end
-    table.sort(ids)
-    for i, id in ipairs(ids) do
-        if active and id == active.id then return ids[i + step] end
-    end
+    local active, last = hl.get_active_workspace(), 0
+    number_workspaces()
+    for _, id in ipairs(workspaces_on(hl.get_active_monitor().name)) do last = math.max(last, slot[id]) end
+    local target = active and slot[active.id] and slot[active.id] + step
+    if target and target >= 1 and target <= math.max(last, math.min(last + 1, 10)) then return nth(target) end
 end
 
 local function go(id) if id then hl.dispatch(hl.dsp.focus({ workspace = id })) end end
