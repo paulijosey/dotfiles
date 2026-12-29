@@ -220,12 +220,8 @@ Item {
 
         RectangularShadow {
             // Hidden while blur is on: the blur would end in a hard edge
-            // around the panel (see Theme.blurEnabled). The panel lives in the
-            // status bar window, so it follows the status bar's blur.
-            visible: !Theme.statusbarBlurEnabled && opacity > 0
-            // Fades with the fill so a transparent panel shows no grey card
-            // (the shadow is a filled, blurred rectangle under the panel).
-            opacity: Math.min(1, mainBgRect.fillOpacity / 0.95)
+            // around the panel (see Theme.blurEnabled).
+            visible: !Theme.blurEnabled
             id: shadow
             anchors.fill: mainBgRect
             radius: mainBgRect.radius
@@ -234,14 +230,14 @@ Item {
         }
 
         // Fill and gradient border as separate layers (PanelBackground): the
-        // status bar's opacity (Theme.statusbarOpacity) overrides the 0.95
+        // global Opacity slider (Theme.backgroundOpacity) overrides the 0.95
         // default, and the border follows it unless Transparent Border is off.
         PanelBackground {
             id: mainBgRect
             anchors.fill: parent
             radius: 10
             borderWidth: 2
-            fillOpacity: Theme.statusbarSurfaceOpacity(0.95)
+            fillOpacity: Theme.surfaceOpacity(0.95)
         }
 
         ColumnLayout {
