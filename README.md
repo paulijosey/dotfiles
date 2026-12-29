@@ -6,30 +6,91 @@ Full featured desktop environment based on the dynamic tiling window manager Hyp
 
 <img width="2560" height="1440" alt="image" src="https://ml4w.com/os/screen-2171.jpg" />
 
-## Installation and Documentation
+## About this fork
 
-You can find all installation options in the documentation of the ML4W OS for Hyprland here:<br><b>https://ml4w.com/os/</b>
+This is [ML4W OS](https://github.com/mylinuxforwork/dotfiles) 2.17.1 with my own shortcuts, per-display
+workspaces, a slimmer status bar and smaller gaps.
 
-### Quick Installation
+## Install on a new machine
 
-Copy one of the following commands into your terminal:
-
-```sh
-bash <(curl -s https://ml4w.com/os/stable) # Stable Release
-```
+You need an Arch-based system (Arch, CachyOS) with a normal user that can use `sudo`.
 
 ```sh
-bash <(curl -s https://ml4w.com/os/rolling) # Rolling Release
+sudo pacman -S --needed git
+git clone --depth 1 https://github.com/paulijosey/dotfiles.git
+cp dotfiles/dotfiles/.config/hypr/.env.example dotfiles/dotfiles/.config/hypr/.env
+./dotfiles/install.sh
 ```
-Arch, Fedora, Ubuntu and openSuse Tumbleweed are directly supported.
 
-### Test and install with the ML4W OS Live ISO
+`.env` holds the monitor descriptions, which include serial numbers, so git ignores it. Copy it over from another
+machine, or fill it in after the first login (see below).
 
-Test the ML4W OS without risk on your computer or in a Virtual Machine with the ML4W Live ISO.
+The script updates the system and installs Hyprland, the ML4W packages, Brave, Slack, Signal and Nextcloud. It then
+installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer **Yes** when it asks about
+installing the dotfiles, and about installing and activating SDDM and its theme. Existing configs are backed up to
+`~/.mydotfiles/backups/`.
 
-<a href="https://ml4w.com/iso/ml4w-os/ml4w-os-2.17.1-x86_64.iso">Download the ML4W ISO</a>
+Reboot and choose **Hyprland** on the login screen, not the "uwsm-managed" entry.
 
-You can install the ML4W OS on your hard drive with the command `sudo install-ml4w-os` (BETA).
+### Adjust to the machine
+
+- **Displays:** list them from left to right in `~/.config/hypr/.env`, using the `description` values from
+  `hyprctl monitors`, then run `hyprctl reload`. Displays that aren't listed get the lowest free number.
+- **Resolution and position:** edit `~/.config/hypr/monitors.lua`, or run `nwg-displays`. It rewrites that file with
+  the serial numbers in it, so don't commit its version.
+- **Black screen after standby:** `~/.config/hypr/scripts/recover-display.sh` turns one display off and on again, as a
+  workaround for a monitor behind a WD19 dock. Remove `RECOVER_DISPLAY` from `.env` if you don't need it.
+- **`startx` in the shell profile:** if the profile starts X on tty1, remove that line. Otherwise it can start instead
+  of Hyprland when you log in through SDDM.
+
+### What isn't included
+
+- Accounts, app data, file manager bookmarks, the shell profile and `.env`.
+- Colours: they are generated from the wallpaper at login.
+- Exact package versions: Arch always installs the latest ones, and the ML4W helper apps (dock, overview, power menu,
+  launcher) come from their own repositories.
+
+### Update
+
+Push config changes to `main`, then run `git pull` and `./install.sh` again. ML4W asks which existing settings to
+keep: unselect the ones that should come from this repository.
+
+To move to a newer ML4W release, first revert the commit "Pin ML4W to 2.17.1", then merge the release tag from
+`https://github.com/mylinuxforwork/dotfiles.git`. Without the revert, git skips some of the ML4W changes.
+
+Don't use the ML4W install commands from ml4w.com on this setup, because they replace these files with the originals.
+
+## Shortcuts
+
+| Keys | Action |
+|---|---|
+| `Super+Space` | app launcher |
+| `Super+Shift+Q` | power menu (lock, suspend, log out, reboot, shut down) |
+| `Super+J` / `K` | next / previous window |
+| `Super+Shift+J` / `K` | next / previous layout |
+| `Super+H` / `L` | previous / next workspace on this display (also `Super+Ctrl+Left` / `Right`, or a 3-finger swipe) |
+| `Super+1` to `0` | workspace 1 to 10 on this display |
+| `Super+Shift+1` to `0` | move window to workspace 1 to 10 on this display |
+| `Super+Ctrl+H` / `L` | move window to the previous / next workspace |
+| `Super+Shift+H` / `L` | focus the display on the left / right |
+| `Super+Shift+Left` / `Right` | move window to the display on the left / right |
+| `Super+Alt+H` / `L` | make window narrower / wider |
+
+`Super+Ctrl+K` shows all of them.
+
+## Where things are
+
+| File in `dotfiles/.config` | What it does |
+|---|---|
+| `hypr/custom.lua` | shortcuts, apps started at login and their displays, gaps, volume keys |
+| `hypr/displays.lua` | workspaces per display (`2-1` = display 2, workspace 1), restored after a replug |
+| `hypr/.env` | monitor descriptions, not in git; `.env.example` is the template |
+| `hypr/gestures.lua` | touchpad gestures |
+| `hypr/scripts/restore-wallpaper.sh` | sets the wallpaper on displays that come back blank |
+| `ml4w-statusbar/config.json` | status bar height |
+| `quickshell/StatusbarApp/WorkspacesModule.qml` | workspace names in the status bar |
+
+The original documentation is at <https://ml4w.com/os/>.
 
 ## Special Thanks
 

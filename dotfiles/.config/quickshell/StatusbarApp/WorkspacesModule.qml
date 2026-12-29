@@ -8,9 +8,7 @@ RowLayout {
     id: wsRoot
     spacing: 6
 
-    // Minimum number of workspaces to always display, even when empty. The list
-    // still grows beyond this to reveal any higher-numbered workspace that
-    // exists (e.g. switching to workspace 6 while this is 5 adds a 6th dot).
+    // Still set by StatusbarWindow; only existing workspaces are shown.
     property int minWorkspaces: 5
 
     // The individual workspace buttons, exposed so StatusbarWindow can splice
@@ -25,19 +23,12 @@ RowLayout {
         wsRoot.navButtons = a
     }
 
-    // The workspace ids to render: 1..N, where N is at least minWorkspaces and
-    // extends to cover the highest-numbered workspace that currently exists.
-    readonly property var workspaceIds: {
-        let maxId = Math.max(1, wsRoot.minWorkspaces)
-        const list = Hyprland.workspaces.values
-        for (let i = 0; i < list.length; i++)
-            if (list[i].id > maxId)
-                maxId = list[i].id
-        let ids = []
-        for (let id = 1; id <= maxId; id++)
-            ids.push(id)
-        return ids
-    }
+    // The ids of the existing workspaces. Labels come from the workspace names,
+    // which ~/.config/hypr/displays.lua sets per display ("2-1").
+    readonly property var workspaceIds: Hyprland.workspaces.values
+        .filter(w => w.id > 0)
+        .sort((x, y) => (Number(x.name) || x.id) - (Number(y.name) || y.id))
+        .map(w => w.id)
 
     // The live Hyprland workspace for an id, or null when it is empty (Hyprland
     // only tracks workspaces that hold windows or are focused).
@@ -78,7 +69,7 @@ RowLayout {
                     Hyprland.dispatch("workspace " + ws.modelData)
             }
 
-            implicitWidth: 26
+            implicitWidth: Math.max(26, wsLabel.implicitWidth + 14)
             implicitHeight: 26
             radius: 13
 
@@ -120,8 +111,9 @@ RowLayout {
             }
 
             Text {
+                id: wsLabel
                 anchors.centerIn: parent
-                text: ws.modelData
+                text: wsRoot.workspaceById(ws.modelData)?.name ?? ""
                 color: ws.isActive ? Theme.background : Theme.on_background
                 font.family: Theme.fontFamily
                 font.pixelSize: 13

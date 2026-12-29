@@ -5,16 +5,8 @@
 -- Workspaces
 hl.gesture({
     fingers = 3,
-    direction = "vertical",
-    action = "workspace"
-})
-
--- Scrolling
-hl.gesture({
-    fingers = 3,
     direction = "horizontal",
-    action = "scroll_move",
-    scale = 0.9,
+    action = "workspace"
 })
 
 -- Fullscreen on  

@@ -49,7 +49,13 @@
     "hideEmptyRows": true,
     "workspaceSpacing": 5,
     "backgroundPadding": 10,
-    "workspaceNumberBaseSize": 250
+    "workspaceNumberBaseSize": 250,
+    "useWorkspaceMap": true,
+    "workspaceMap": [
+      0,
+      10,
+      20
+    ]
   },
   "position": {
     "topMargin": 100
