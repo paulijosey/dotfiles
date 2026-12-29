@@ -25,8 +25,9 @@ cp dotfiles/dotfiles/.config/hypr/.env.example dotfiles/dotfiles/.config/hypr/.e
 `.env` holds the monitor descriptions, which include serial numbers, so git ignores it. Copy it over from another
 machine, or fill it in after the first login (see below).
 
-The script updates the system and installs Hyprland, the ML4W packages, Brave, Slack, Signal and Nextcloud. It then
-installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer **Yes** when it asks about
+The script updates the system and installs Hyprland, the ML4W packages, HyprMod, Docker, Brave, Slack, Signal and
+Nextcloud. Docker starts at boot and your user is added to the `docker` group, which gives it root-equivalent access. It
+then installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer **Yes** when it asks about
 installing the dotfiles, and about installing and activating SDDM and its theme. Existing configs are backed up to
 `~/.mydotfiles/backups/`.
 

@@ -14,7 +14,7 @@ trap 'rm -rf "$work"' EXIT
 echo ":: Installing packages"
 # libpulse provides pactl for the volume keys, with PulseAudio as well as PipeWire
 sudo pacman -Syu --needed base-devel git make curl jq gum hyprland libpulse playerctl \
-    nextcloud-client signal-desktop
+    nextcloud-client signal-desktop docker docker-compose docker-buildx
 
 aur=$(command -v yay || command -v paru || true)
 if [ -z "$aur" ]; then
@@ -22,7 +22,12 @@ if [ -z "$aur" ]; then
     (cd "$work/yay-bin" && makepkg -si)
     aur=yay
 fi
-"$aur" -S --needed brave-bin slack-desktop
+"$aur" -S --needed brave-bin slack-desktop hyprmod
+
+echo ":: Setting up Docker"
+sudo systemctl enable docker.service
+# Members of the docker group can use docker without sudo, which is equivalent to root access
+sudo usermod -aG docker "$USER"
 
 echo ":: Installing the dotfiles"
 git clone --depth 1 --branch "$installer_version" -c advice.detachedHead=false \
