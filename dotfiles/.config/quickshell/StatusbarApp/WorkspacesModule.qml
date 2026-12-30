@@ -35,6 +35,23 @@ RowLayout {
         return w.name.split("-").reduce((key, part) => key * 100 + Number(part), 0) || w.id
     }
 
+    // Id of the focused workspace. When the focus moves to another monitor, Hyprland
+    // reports a renamed workspace by its id instead of its name. Quickshell does not
+    // find it then and has no focused workspace, so the id is read from the event.
+    property int focusedId: -1
+    Component.onCompleted: focusedId = Hyprland.focusedWorkspace?.id ?? -1
+    Connections {
+        target: Hyprland
+        function onFocusedWorkspaceChanged(): void {
+            if (Hyprland.focusedWorkspace)
+                wsRoot.focusedId = Hyprland.focusedWorkspace.id
+        }
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "focusedmonv2")
+                wsRoot.focusedId = Number(event.data.split(",").pop())
+        }
+    }
+
     // The live Hyprland workspace for an id, or null when it is empty (Hyprland
     // only tracks workspaces that hold windows or are focused).
     function workspaceById(id: int): var {
@@ -59,8 +76,7 @@ RowLayout {
             property bool focused: false
 
             // Whether this workspace is the currently focused one.
-            readonly property bool isActive: Hyprland.focusedWorkspace
-                && Hyprland.focusedWorkspace.id === ws.modelData
+            readonly property bool isActive: wsRoot.focusedId === ws.modelData
             // Whether the workspace currently holds windows (exists in Hyprland).
             readonly property bool occupied: wsRoot.workspaceById(ws.modelData) !== null
 
