@@ -1,4 +1,5 @@
 import Quickshell.Hyprland
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.CustomTheme
@@ -39,7 +40,17 @@ RowLayout {
     // reports a renamed workspace by its id instead of its name. Quickshell does not
     // find it then and has no focused workspace, so the id is read from the event.
     property int focusedId: -1
-    Component.onCompleted: focusedId = Hyprland.focusedWorkspace?.id ?? -1
+    // Asked once at start, as Quickshell may have none then for the same reason.
+    Process {
+        command: ["hyprctl", "activeworkspace", "-j"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (wsRoot.focusedId === -1)
+                    wsRoot.focusedId = JSON.parse(this.text).id
+            }
+        }
+    }
     Connections {
         target: Hyprland
         function onFocusedWorkspaceChanged(): void {
