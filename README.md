@@ -13,27 +13,53 @@ workspaces, a slimmer status bar and smaller gaps.
 
 ## Install on a new machine
 
-You need an Arch-based system (Arch, CachyOS) with a normal user that can use `sudo`.
+### 1. Install Arch Linux
+
+Skip this if Arch or CachyOS is already running with a normal user that can use `sudo`.
+
+Boot the [Arch ISO](https://archlinux.org/download/), connect to the internet (`iwctl` for Wi-Fi) and run `archinstall`.
+Set the disk, language and time zone as you like, and choose:
+
+- **Profile:** Minimal. The script below installs the desktop.
+- **User account:** a normal user with `sudo` rights.
+- **Network:** NetworkManager, which the status bar's network panel needs.
+
+Reboot and log in on the text console. For Wi-Fi, run `nmtui` to connect.
+
+### 2. Run the install script
+
+Run it as your normal user, not as root:
 
 ```sh
-sudo pacman -S --needed git
+sudo pacman -Syu --needed git
 git clone --depth 1 https://github.com/paulijosey/dotfiles.git
 ./dotfiles/install.sh
 ```
 
-`displays.json` holds the monitor layouts, which include serial numbers, so git ignores it. Copy it over from another
-machine to `dotfiles/dotfiles/.config/hypr/`, or set up the displays after the first login (see below).
+If you have a `displays.json` from another machine, copy it to `dotfiles/dotfiles/.config/hypr/` before the last command.
+It holds the monitor layouts, which include serial numbers, so it isn't in git. Without it, set up the displays in step 4.
 
-The script updates the system and installs Hyprland, the ML4W packages, HyprMod, Docker, PipeWire, KWallet, Brave,
-Slack, Signal and Nextcloud. Docker starts at boot and your user is added to the `docker` group, which gives it
-root-equivalent access. It then installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer
-**Yes** when it asks about installing the dotfiles, and about installing and activating SDDM and its theme. Existing
-configs are backed up to `~/.mydotfiles/backups/`.
+The script:
+
+1. updates the system and installs Hyprland, PipeWire, KWallet, Docker, HyprMod, Brave, Slack, Signal, Nextcloud and
+   Feishin. If pacman asks to replace PulseAudio with PipeWire, answer **Yes**.
+2. starts Docker at boot and adds your user to the `docker` group, which gives it root-equivalent access.
+3. installs the dotfiles and the ML4W packages. Answer **Yes** when it asks. Existing configs are backed up to
+   `~/.mydotfiles/backups/`.
+4. sets the wallpaper and the SDDM login screen. Answer **Yes** to installing and activating SDDM and its theme.
+
+If it stops with an error, fix the cause and run it again.
+
+### 3. Log in
 
 Reboot and choose **Hyprland** on the login screen, not the "uwsm-managed" entry.
 
-### Adjust to the machine
+If you are asked to create a wallet for saved passwords, name it `kdewallet`, choose **Blowfish** and use **your login
+password**. Only then does it unlock by itself at login.
 
+### 4. Set up the machine
+
+- **Accounts:** sign in to Nextcloud, Brave, Slack, Signal and Feishin.
 - **Displays:** open the sidebar and click **Displays**. Arrange the connected monitors, give the layout a name such as
   `work` or `home`, then **Try** and **Save**. This adds it to `~/.config/hypr/displays.json`, which can also be edited by
   hand (see `displays.example.json`; run `hyprctl reload` afterwards). The layout with the most connected monitors is
