@@ -33,7 +33,7 @@ The dock (ml4w-dock) follows the same file through its theme.opacityFile.
     "modules": {
         "left":   ["terminal", "workspaces", "clipboard"],
         "center": ["launcher", "clock", "swaync"],
-        "right":  ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "systemtray", "logo", "power"]
+        "right":  ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "music", "systemtray", "logo", "power"]
     },
     "border": {
         "width": 2,

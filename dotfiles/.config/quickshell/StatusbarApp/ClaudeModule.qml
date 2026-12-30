@@ -10,6 +10,8 @@ Rectangle {
 
     signal toggleRequested()
 
+    readonly property Component panel: ClaudePanel {}
+
     readonly property bool collapsed: !ClaudeUsage.installed
     // Set by the keyboard navigation in StatusbarWindow.
     property bool focused: false

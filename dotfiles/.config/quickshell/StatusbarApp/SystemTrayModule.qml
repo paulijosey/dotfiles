@@ -19,6 +19,10 @@ Rectangle {
     // under every icon, whatever its source.
     property bool chip: true
 
+    property bool hideFeishin: false
+    readonly property var shownItems: SystemTray.items.values.filter(item =>
+        !(hideFeishin && item.id.startsWith("feishin")))
+
     // Padding between the icon row and the chip edge. Held at the same value in
     // both palettes — the plate is only painted in light mode, but reserving
     // its space in dark mode too keeps the tray (and everything left of it in
@@ -31,7 +35,7 @@ Rectangle {
     // hides this Loader and the RowLayout doesn't reserve spacing around an
     // empty, zero-width module (which otherwise leaves a doubled gap next to
     // its neighbours).
-    readonly property bool collapsed: SystemTray.items.values.length === 0
+    readonly property bool collapsed: shownItems.length === 0
 
     // True while any tray context menu is open. The bar pins itself expanded
     // while this is set: the tray lives in the right area, which is only
@@ -63,7 +67,8 @@ Rectangle {
         spacing: 8
 
         Repeater {
-            model: SystemTray.items
+            // Keeps the other icons, and an open menu, when the list changes.
+            model: ScriptModel { values: tray.shownItems }
 
             delegate: MouseArea {
                 id: trayItem
