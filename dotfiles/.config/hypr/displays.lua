@@ -2,10 +2,9 @@
 -- The ID says where a workspace belongs, so it can return there after a replug. The name only counts
 -- connected displays: workspaces of unplugged ones take free numbers on the display they are on.
 
--- Known displays, left to right, from .env; others get the lowest free number
-local env = require("env")
-local known = {}
-while env["DISPLAY_" .. #known + 1] do table.insert(known, env["DISPLAY_" .. #known + 1]) end
+-- Displays are numbered by the layout in displays.json that fits the connected monitors;
+-- others get the lowest free number, left to right
+local layouts = require("layouts")
 
 local number_of = {} -- monitor name -> display number
 local shown = {}     -- display number -> workspace ID last visible there
@@ -14,15 +13,13 @@ local slot = {}      -- workspace ID -> number shown on the display it is on
 local function display_of(id) return (id - 1) // 10 + 1 end
 
 local function number_displays()
+    local known = layouts.select()
     local mons, used = hl.get_monitors(), {}
     table.sort(mons, function(a, b) return a.position.x < b.position.x end)
     number_of = {}
     for _, m in ipairs(mons) do
-        for d, description in ipairs(known) do
-            if m.description == description and not used[d] then
-                number_of[m.name], used[d] = d, true
-            end
-        end
+        local d = known[m.description]
+        if d and not used[d] then number_of[m.name], used[d] = d, true end
     end
     for _, m in ipairs(mons) do
         if not number_of[m.name] then
@@ -122,6 +119,16 @@ local function show_own(mon)
     hl.dispatch(hl.dsp.focus({ workspace = target }))
 end
 
+-- The Super+Tab overview looks up a monitor's first workspace by Hyprland's monitor ID, which depends on connection order
+local function update_overview()
+    local offsets = {}
+    for _, m in ipairs(hl.get_monitors()) do
+        for i = #offsets + 1, m.id + 1 do offsets[i] = offsets[i] or 0 end
+        offsets[m.id + 1] = (number_of[m.name] - 1) * 10
+    end
+    hl.exec_cmd("~/.config/hypr/scripts/set-overview-map.sh '[" .. table.concat(offsets, ",") .. "]'")
+end
+
 local function arrange()
     local mons = number_displays()
     if #mons == 0 then return end
@@ -141,6 +148,7 @@ local function arrange()
     label_all()
     for _, m in ipairs(hl.get_monitors()) do remember(m.active_workspace) end
     hl.exec_cmd("~/.config/hypr/scripts/restore-wallpaper.sh")
+    update_overview()
 end
 
 -- Docks connect monitors one by one, so wait until things settle

@@ -6,7 +6,8 @@ local startup_apps = {
     { cmd = "nextcloud",      class = "com.nextcloud.desktopclient.nextcloud", on = { 3, 1 } },
 }
 
-local function launch_startup_apps()
+-- Global so that hyprctl eval can call it
+function launch_startup_apps()
     local rules = {}
     for _, app in ipairs(startup_apps) do
         local id = (app.on[1] - 1) * 10 + app.on[2] -- numbering from displays.lua
@@ -25,8 +26,10 @@ local function launch_startup_apps()
 end
 
 hl.on("hyprland.start", function ()
-    -- Give docked monitors time to come up
-    hl.timer(launch_startup_apps, { timeout = 2000, type = "oneshot" })
+    -- Finish the KWallet unlock started by the login screen, before apps ask for it
+    hl.exec_cmd("/usr/lib/pam_kwallet_init")
+    -- Wait for docked monitors and for ML4W's reload after setting the colours, which would cancel an hl.timer
+    hl.exec_cmd("sleep 5 && hyprctl eval 'launch_startup_apps()'")
 end)
 
 -- Super+Space opens the app launcher

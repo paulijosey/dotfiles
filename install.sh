@@ -13,9 +13,10 @@ trap 'rm -rf "$work"' EXIT
 
 echo ":: Installing packages"
 # The status bar reads the volume from PipeWire; pacman asks before replacing PulseAudio.
-# libpulse provides pactl for the volume keys.
+# libpulse provides pactl for the volume keys. kwallet-pam unlocks the saved app logins at login.
 sudo pacman -Syu --needed base-devel git make curl jq gum hyprland libpulse playerctl \
-    pipewire-pulse pipewire-alsa wireplumber nextcloud-client signal-desktop docker docker-compose docker-buildx
+    pipewire-pulse pipewire-alsa wireplumber kwallet kwallet-pam nextcloud-client signal-desktop \
+    docker docker-compose docker-buildx
 
 aur=$(command -v yay || command -v paru || true)
 if [ -z "$aur" ]; then

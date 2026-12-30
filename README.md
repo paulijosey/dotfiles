@@ -18,35 +18,35 @@ You need an Arch-based system (Arch, CachyOS) with a normal user that can use `s
 ```sh
 sudo pacman -S --needed git
 git clone --depth 1 https://github.com/paulijosey/dotfiles.git
-cp dotfiles/dotfiles/.config/hypr/.env.example dotfiles/dotfiles/.config/hypr/.env
+cp dotfiles/dotfiles/.config/hypr/displays.example.json dotfiles/dotfiles/.config/hypr/displays.json
 ./dotfiles/install.sh
 ```
 
-`.env` holds the monitor descriptions, which include serial numbers, so git ignores it. Copy it over from another
+`displays.json` holds the monitor layouts, which include serial numbers, so git ignores it. Copy it over from another
 machine, or fill it in after the first login (see below).
 
-The script updates the system and installs Hyprland, the ML4W packages, HyprMod, Docker, PipeWire, Brave, Slack, Signal
-and Nextcloud. Docker starts at boot and your user is added to the `docker` group, which gives it root-equivalent
-access. It then installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer **Yes** when it asks
-about installing the dotfiles, and about installing and activating SDDM and its theme. Existing configs are backed up to
-`~/.mydotfiles/backups/`.
+The script updates the system and installs Hyprland, the ML4W packages, HyprMod, Docker, PipeWire, KWallet, Brave,
+Slack, Signal and Nextcloud. Docker starts at boot and your user is added to the `docker` group, which gives it
+root-equivalent access. It then installs the dotfiles, sets the wallpaper and sets up the SDDM login screen. Answer
+**Yes** when it asks about installing the dotfiles, and about installing and activating SDDM and its theme. Existing
+configs are backed up to `~/.mydotfiles/backups/`.
 
 Reboot and choose **Hyprland** on the login screen, not the "uwsm-managed" entry.
 
 ### Adjust to the machine
 
-- **Displays:** list them from left to right in `~/.config/hypr/.env`, using the `description` values from
-  `hyprctl monitors`, then run `hyprctl reload`. Displays that aren't listed get the lowest free number.
-- **Resolution and position:** edit `~/.config/hypr/monitors.lua`, or run `nwg-displays`. It rewrites that file with
-  the serial numbers in it, so don't commit its version.
-- **Black screen after standby:** `~/.config/hypr/scripts/recover-display.sh` turns one display off and on again, as a
-  workaround for a monitor behind a WD19 dock. Remove `RECOVER_DISPLAY` from `.env` if you don't need it.
+- **Displays:** `~/.config/hypr/displays.json` has one layout per place, such as `work` and `home`. List the displays in
+  the order they should be numbered, with the `description` from `hyprctl monitors`, the mode and the position. Then run
+  `hyprctl reload`. The layout with the most connected monitors is used. Monitors that aren't listed get the lowest free
+  number. Don't use `nwg-displays`: it overwrites `monitors.lua`.
+- **Black screen after standby:** `"recover_after_standby": true` makes `~/.config/hypr/scripts/recover-display.sh` turn
+  that display off and on again, as a workaround for a monitor behind a WD19 dock.
 - **`startx` in the shell profile:** if the profile starts X on tty1, remove that line. Otherwise it can start instead
   of Hyprland when you log in through SDDM.
 
 ### What isn't included
 
-- Accounts, app data, file manager bookmarks, the shell profile and `.env`.
+- Accounts, app data, file manager bookmarks, the shell profile and `displays.json`.
 - Colours: they are generated from the wallpaper at login.
 - Exact package versions: Arch always installs the latest ones, and the ML4W helper apps (dock, overview, power menu,
   launcher) come from their own repositories.
@@ -85,7 +85,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 |---|---|
 | `hypr/custom.lua` | shortcuts, apps started at login and their displays, gaps, volume keys |
 | `hypr/displays.lua` | workspaces per display (`2-1` = display 2, workspace 1), restored after a replug |
-| `hypr/.env` | monitor descriptions, not in git; `.env.example` is the template |
+| `hypr/displays.json` | monitor layouts per place, not in git; `displays.example.json` is the template |
 | `hypr/gestures.lua` | touchpad gestures |
 | `hypr/scripts/restore-wallpaper.sh` | sets the wallpaper on displays that come back blank |
 | `ml4w-statusbar/config.json` | status bar height |
