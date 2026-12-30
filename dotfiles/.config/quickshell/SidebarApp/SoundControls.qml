@@ -15,6 +15,9 @@ ColumnLayout {
     // All sinks as [{ id, name, desc, muted }] and the current default one (name).
     property var sinks: []
     property string defaultSink: ""
+    // The same for microphones, as [{ name, desc }].
+    property var sources: []
+    property string defaultSource: ""
     property bool fetchTick: false
     property bool micMuted: false
     property bool expanded: true
@@ -45,19 +48,6 @@ ColumnLayout {
     function kickFetch(): void {
         root.fetchTick = false;
         Qt.callLater(() => { root.fetchTick = true; });
-    }
-
-    // Keep the dropdown selection in sync with the actual default sink.
-    function syncOutput(): void {
-        let idx = -1;
-        for (let i = 0; i < root.sinks.length; i++) {
-            if (root.sinks[i].name === root.defaultSink) {
-                idx = i;
-                break;
-            }
-        }
-        if (idx !== -1 && idx !== outputSelector.currentIndex)
-            outputSelector.currentIndex = idx;
     }
 
     Process {
@@ -91,8 +81,6 @@ ColumnLayout {
                 if (JSON.stringify(next) !== JSON.stringify(root.sinks)) {
                     root.sinks = next;
                 }
-                console.log("Sinks:", JSON.stringify(root.sinks));
-                root.syncOutput();
             }
         }
     }
@@ -103,10 +91,33 @@ ColumnLayout {
         running: root.isOpen && root.fetchTick
 
         stdout: StdioCollector {
+            onStreamFinished: root.defaultSink = this.text.trim()
+        }
+    }
+
+    // Microphones that are plugged in, without the monitors of the outputs.
+    Process {
+        command: ["pactl", "-f", "json", "list", "sources"]
+        running: root.isOpen && root.fetchTick
+
+        stdout: StdioCollector {
             onStreamFinished: {
-                root.defaultSink = this.text.trim();
-                root.syncOutput();
+                let next = JSON.parse(this.text)
+                    .filter(s => !s.monitor_source
+                        && !(s.ports.length > 0 && s.ports.every(p => p.availability === "not available")))
+                    .map(s => ({ name: s.name, desc: s.description }));
+                if (JSON.stringify(next) !== JSON.stringify(root.sources))
+                    root.sources = next;
             }
+        }
+    }
+
+    Process {
+        command: ["pactl", "get-default-source"]
+        running: root.isOpen && root.fetchTick
+
+        stdout: StdioCollector {
+            onStreamFinished: root.defaultSource = this.text.trim()
         }
     }
 
@@ -171,97 +182,14 @@ ColumnLayout {
             visible: root.expanded
             spacing: 10
 
-            ComboBox {
-                id: outputSelector
+            DeviceSelector {
                 Layout.fillWidth: true
-                model: root.sinks
-                textRole: "desc"
-
-                // Only user picks trigger the switch; programmatic currentIndex
-                // changes (syncOutput) must not.
-                onActivated: (index) => {
-                    let sink = root.sinks[index];
-                    if (sink) {
-                        console.log("Set default sink:", sink.name);
-                        Quickshell.execDetached(["bash", "-c",
-                            "pactl set-default-sink '" + sink.name + "'"]);
-                        root.defaultSink = sink.name;
-                        refetchAfterSwitch.restart();
-                    }
-                }
-
-                contentItem: Text {
-                    leftPadding: 10
-                    rightPadding: outputSelector.indicator.width + 8
-                    text: outputSelector.displayText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    color: Theme.primary
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-
-                indicator: Text {
-                    x: outputSelector.width - width - 12
-                    y: outputSelector.topPadding + outputSelector.availableHeight / 2 - height / 2
-                    text: "▼"
-                    color: Theme.primary
-                    font.pixelSize: 10
-                    verticalAlignment: Text.AlignVCenter
-                    horizontalAlignment: Text.AlignHCenter
-                }
-
-                background: Rectangle {
-                    implicitWidth: 200
-                    implicitHeight: 36
-                    radius: 8
-                    color: outputSelector.pressed ? Theme.primary : Theme.background
-                    border.color: Theme.primary
-                    border.width: 1
-                }
-
-                popup: Popup {
-                    y: outputSelector.height + 4
-                    width: outputSelector.width
-                    implicitHeight: contentItem.implicitHeight
-                    padding: 4
-
-                    background: Rectangle {
-                        color: Theme.background
-                        border.color: Theme.primary
-                        border.width: 1
-                        radius: 8
-                    }
-
-                    contentItem: ListView {
-                        clip: true
-                        implicitHeight: contentHeight
-                        model: outputSelector.delegateModel
-                        currentIndex: outputSelector.highlightedIndex
-                        ScrollIndicator.vertical: ScrollIndicator {}
-
-                        delegate: ItemDelegate {
-                            width: ListView.view.width
-                            height: 36
-                            highlighted: outputSelector.highlightedIndex === index
-
-                            contentItem: Text {
-                                text: outputSelector.textRole ? modelData[outputSelector.textRole] : modelData
-                                color: highlighted ? Theme.background : Theme.primary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 14
-                                elide: Text.ElideRight
-                                verticalAlignment: Text.AlignVCenter
-                                leftPadding: 10
-                                rightPadding: 10
-                            }
-
-                            background: Rectangle {
-                                color: highlighted ? Theme.primary : "transparent"
-                                radius: 5
-                            }
-                        }
-                    }
+                devices: root.sinks
+                current: root.defaultSink
+                onPicked: name => {
+                    Quickshell.execDetached(["pactl", "set-default-sink", name]);
+                    root.defaultSink = name;
+                    refetchAfterSwitch.restart();
                 }
             }
         }
@@ -340,7 +268,20 @@ ColumnLayout {
             }
         }
 
-        // --- MICROPHONE ---
+        // --- INPUT SELECTOR (default microphone) ---
+        DeviceSelector {
+            Layout.fillWidth: true
+            visible: root.expanded
+            devices: root.sources
+            current: root.defaultSource
+            onPicked: name => {
+                Quickshell.execDetached(["pactl", "set-default-source", name]);
+                root.defaultSource = name;
+                refetchAfterSwitch.restart();
+            }
+        }
+
+        // --- MICROPHONE (selected / default source only) ---
         RowLayout {
             Layout.fillWidth: true
             visible: root.expanded
