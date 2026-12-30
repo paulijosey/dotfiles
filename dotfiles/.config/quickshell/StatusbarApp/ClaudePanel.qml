@@ -47,37 +47,12 @@ ColumnLayout {
 
     Repeater {
         model: ClaudeUsage.limits
-        delegate: ColumnLayout {
+        delegate: UsageBar {
             id: limitRow
             required property var modelData
-            Layout.fillWidth: true
-            spacing: 5
+            label: modelData.label
+            percent: modelData.percent
             opacity: ClaudeUsage.stale ? 0.5 : 1
-
-            RowLayout {
-                Layout.fillWidth: true
-                Label {
-                    text: limitRow.modelData.label
-                    Layout.fillWidth: true
-                }
-                Label {
-                    text: limitRow.modelData.percent + "%"
-                    color: ClaudeUsage.levelColor(limitRow.modelData.percent)
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 6
-                radius: 3
-                color: Theme.surface_container_highest
-                Rectangle {
-                    width: parent.width * Math.min(100, limitRow.modelData.percent) / 100
-                    height: parent.height
-                    radius: 3
-                    color: ClaudeUsage.levelColor(limitRow.modelData.percent)
-                }
-            }
 
             Label {
                 readonly property var resetsAt: limitRow.modelData.resets_at
@@ -92,7 +67,7 @@ ColumnLayout {
                 readonly property var fullAt: limitRow.modelData.full_at
                 visible: fullAt !== null
                 text: fullAt === null ? "" : "at this pace: full at " + ClaudeUsage.clockTime(fullAt)
-                color: ClaudeUsage.levelColor(70)
+                color: Theme.levelColor(70)
                 font.pixelSize: 12
             }
         }

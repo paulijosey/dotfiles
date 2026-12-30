@@ -82,7 +82,7 @@ PanelWindow {
         "pill":   { "collapsedWidth": 0, "expandedWidth": 680, "radius": 12, "animationDuration": 350 },
         "modules":{ "left": ["terminal", "workspaces", "clipboard"],
                     "center": ["launcher", "clock", "swaync"],
-                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "music", "systemtray", "network", "logo", "power"] },
+                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "memory", "claude", "music", "systemtray", "network", "logo", "power"] },
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
@@ -361,7 +361,7 @@ PanelWindow {
     // of the clock module, drawn inside this window (see CalendarPanel.qml), so
     // the bar carries it rather than depending on a separate calendar window.
     property bool calendarOpen: false
-    // The module whose panel hangs open below the bar (Claude usage, music, network, tray), or
+    // The module whose panel hangs open below the bar (memory, Claude usage, ...), or
     // null. Such a module offers its content as a `panel` component.
     property var dropdownModule: null
     readonly property bool dropdownOpen: dropdownModule !== null
@@ -562,10 +562,18 @@ PanelWindow {
     }
     Component { id: cPowerProfile; PowerProfileModule {} }
     Component {
+        id: cMemory
+        MemoryModule {
+            id: memoryModule
+            onClicked: root.toggleDropdown(memoryModule)
+            Component.onDestruction: root.closeDropdown(memoryModule)
+        }
+    }
+    Component {
         id: cClaude
         ClaudeModule {
             id: claudeModule
-            onToggleRequested: root.toggleDropdown(claudeModule)
+            onClicked: root.toggleDropdown(claudeModule)
             onCollapsedChanged: Qt.callLater(root.rebuildNavItems)
             Component.onDestruction: root.closeDropdown(claudeModule)
         }
@@ -609,6 +617,7 @@ PanelWindow {
         "updates":      cUpdates,
         "volume":       cVolume,
         "microphone":   cMicrophone,
+        "memory":       cMemory,
         "claude":       cClaude,
         "music":        cMusic,
         "network":      cNetwork,

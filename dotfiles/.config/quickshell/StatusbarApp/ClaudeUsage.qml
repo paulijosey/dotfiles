@@ -2,7 +2,6 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import qs.CustomTheme
 
 // Claude plan limits and token use from the claude-usage script. One instance
 // serves the bars of all displays, so the limits are requested only once.
@@ -27,14 +26,6 @@ Singleton {
     function percentOf(kind: string): string {
         let limit = limits.find(l => l.kind === kind)
         return limit ? limit.percent + "%" : "–"
-    }
-
-    function levelColor(percent: int): color {
-        if (percent >= 90)
-            return Theme.error
-        if (percent >= 70)
-            return Theme.isLight ? "#a34700" : "#ff8c42"
-        return Theme.primary
     }
 
     // "in 2h 10m", "in 3d 4h"

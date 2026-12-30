@@ -14,6 +14,15 @@ QtObject {
     // with reloadTheme() and stays correct for any hand-written colors.json.
     readonly property bool isLight: background.hslLightness > 0.5
 
+    // Color for a usage percentage: a warning from 70%, critical from 90%.
+    function levelColor(percent) {
+        if (percent >= 90)
+            return error;
+        if (percent >= 70)
+            return isLight ? "#a34700" : "#ff8c42";
+        return primary;
+    }
+
     // Dynamic color properties
     property color background: "#0e1514"
     property color error: "#ffb4ab"
