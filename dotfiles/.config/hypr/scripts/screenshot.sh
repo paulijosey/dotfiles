@@ -25,6 +25,7 @@ fi
 
 eval screenshot_folder="$SAVE_DIR"
 eval NAME="$SAVE_FILENAME"
+mkdir -p "$screenshot_folder"
 
 # Get image format
 image_format="png"
