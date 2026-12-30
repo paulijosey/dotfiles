@@ -361,7 +361,7 @@ PanelWindow {
     // of the clock module, drawn inside this window (see CalendarPanel.qml), so
     // the bar carries it rather than depending on a separate calendar window.
     property bool calendarOpen: false
-    // The module whose panel hangs open below the bar (Claude usage, music), or
+    // The module whose panel hangs open below the bar (Claude usage, music, tray), or
     // null. Such a module offers its content as a `panel` component.
     property var dropdownModule: null
     readonly property bool dropdownOpen: dropdownModule !== null
@@ -503,6 +503,9 @@ PanelWindow {
     Component {
         id: cSystemTray
         SystemTrayModule {
+            id: trayModule
+            onNextcloudClicked: root.toggleDropdown(trayModule)
+            Component.onDestruction: root.closeDropdown(trayModule)
             chip: root.settings.systemtray.chip
             // The music module already stands in for Feishin's icon.
             hideFeishin: Object.values(root.settings.modules).some(group => group.includes("music"))

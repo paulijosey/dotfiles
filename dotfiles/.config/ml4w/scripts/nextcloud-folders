@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Print the sync state of the Nextcloud folders as JSON; with "sync", sync them now."""
+
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SERVICE = "com.nextcloudgmbh.Nextcloud"
+FOLDERS = "/com/nextcloudgmbh/Nextcloud/Folder/"
+STATUS_SYNCING = 2
+STATUS_ERROR = 3
+
+
+def busctl(*args: str) -> str:
+    return subprocess.run(["busctl", "--user", *args], capture_output=True, text=True, timeout=10, check=True).stdout
+
+
+def call(path: str, interface: str, method: str, *args: str) -> list:
+    output = busctl("--json=short", "call", SERVICE, path, interface, method, *args)
+    return json.loads(output)["data"] if output.strip() else []
+
+
+def folder_paths() -> list[str]:
+    # Without this check, asking for the service would start Nextcloud.
+    if SERVICE not in busctl("list", "--acquired", "--no-legend"):
+        return []
+    return [line for line in busctl("--list", "tree", SERVICE).splitlines() if line.startswith(FOLDERS)]
+
+
+def is_paused(path: str) -> bool:
+    _enabled, _type, state = call(path, "org.gtk.Actions", "Describe", "s", "pause")[0]
+    return state[0]["data"]
+
+
+def set_paused(path: str, paused: bool) -> None:
+    """The action only toggles, so wait for the new state before anything else is sent."""
+    if is_paused(path) == paused:
+        return
+    call(path, "org.gtk.Actions", "Activate", "sava{sv}", "pause", "0", "0")
+    deadline = time.monotonic() + 5
+    while is_paused(path) != paused and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+
+def last_sync(folder: Path) -> float | None:
+    """The client writes a folder's journal at the end of every sync."""
+    return max((f.stat().st_mtime for f in folder.glob(".sync_*.db*") if f.suffix != ".db-shm"), default=None)
+
+
+def describe(path: str) -> dict:
+    values = call(path, "org.freedesktop.DBus.Properties", "GetAll", "s", "org.freedesktop.CloudProviders.Account")[0]
+    status = values["Status"]["data"]
+    # "Connected - Syncing 3 of 10"
+    connection, _, details = values["StatusDetails"]["data"].partition(" - ")
+    progress = re.search(r"([1-9]\d*|0) of ([1-9]\d*)", details)
+    if is_paused(path):
+        state, text = "paused", "paused"
+    elif status == STATUS_SYNCING:
+        state, text = "syncing", f"syncing {progress[0]}" if progress else "syncing…"
+    elif status == STATUS_ERROR:
+        state, text = "error", details or connection
+    else:
+        state, text = "ok", ""
+    return {"name": values["Name"]["data"], "state": state, "text": text,
+            "synced_at": last_sync(Path(values["Path"]["data"]))}
+
+
+def sync_now() -> None:
+    """The client offers no sync command, but it syncs a folder as soon as it is resumed."""
+    for path in folder_paths():
+        if describe(path)["state"] in ("paused", "syncing"):
+            continue
+        try:
+            set_paused(path, True)
+        finally:
+            set_paused(path, False)
+
+
+def main() -> None:
+    if sys.argv[1:] == ["sync"]:
+        sync_now()
+    print(json.dumps([describe(path) for path in folder_paths()]))
+
+
+if __name__ == "__main__":
+    main()

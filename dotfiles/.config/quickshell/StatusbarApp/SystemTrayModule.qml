@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Services.SystemTray
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import qs.CustomTheme
 
@@ -18,6 +19,12 @@ Rectangle {
     // to a light palette. The chip restores the dark substrate they expect,
     // under every icon, whatever its source.
     property bool chip: true
+
+    // Nextcloud's icon opens an overview below the bar instead of its window.
+    signal nextcloudClicked()
+    readonly property Component panel: NextcloudPanel {
+        onOpenRequested: tray.shownItems.find(item => item.id === "Nextcloud")?.activate()
+    }
 
     property bool hideFeishin: false
     readonly property var shownItems: SystemTray.items.values.filter(item =>
@@ -44,6 +51,14 @@ Rectangle {
     // collapse) and the menu would be dismissed the instant it opened.
     property int openMenuCount: 0
     readonly property bool menuOpen: openMenuCount > 0
+
+    // Nextcloud names its icon after the sync state, which picks the themed one.
+    readonly property var nextcloudIcons: ({
+        "state-sync": "cloud-sync",
+        "state-error": "cloud-alert",
+        "state-warning": "cloud-alert",
+        "state-offline": "cloud-off"
+    })
 
     implicitWidth: items.implicitWidth + 2 * padH
     implicitHeight: items.implicitHeight + 2 * padV
@@ -73,6 +88,8 @@ Rectangle {
             delegate: MouseArea {
                 id: trayItem
                 required property var modelData
+                readonly property bool isNextcloud: modelData.id === "Nextcloud"
+                readonly property string iconName: modelData.icon.split("/").pop()
 
                 implicitWidth: 20
                 implicitHeight: 20
@@ -83,16 +100,27 @@ Rectangle {
 
                 Image {
                     anchors.centerIn: parent
-                    source: trayItem.modelData.icon
+                    source: trayItem.isNextcloud
+                        ? "../shared/icons/" + (tray.nextcloudIcons[trayItem.iconName] ?? "cloud") + ".svg"
+                        : trayItem.modelData.icon
                     width: 18
                     height: 18
                     sourceSize.width: 18
                     sourceSize.height: 18
                     fillMode: Image.PreserveAspectFit
+                    opacity: trayItem.isNextcloud && trayItem.iconName === "state-pause" ? 0.5 : 1
+                    layer.enabled: trayItem.isNextcloud
+                    layer.effect: MultiEffect {
+                        colorization: 1.0
+                        colorizationColor: tray.chip && Theme.isLight ? Theme.background
+                            : trayItem.iconName === "state-error" ? Theme.error : Theme.primary
+                    }
                 }
 
                 onClicked: (mouse) => {
-                    if (mouse.button === Qt.LeftButton && !modelData.onlyMenu) {
+                    if (mouse.button === Qt.LeftButton && isNextcloud) {
+                        tray.nextcloudClicked()
+                    } else if (mouse.button === Qt.LeftButton && !modelData.onlyMenu) {
                         modelData.activate()
                     } else if (modelData.hasMenu) {
                         trayMenu.open()

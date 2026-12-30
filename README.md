@@ -92,6 +92,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 | `quickshell/StatusbarApp/WorkspacesModule.qml` | workspace names in the status bar |
 | `ml4w/scripts/claude-usage` | Claude limits and token use in the status bar; hidden without Claude Code |
 | `quickshell/StatusbarApp/MusicPanel.qml` | current song, cover and playback buttons, for any music player or browser |
+| `quickshell/StatusbarApp/NextcloudPanel.qml` | Nextcloud folders, their sync state and a "Sync now" button |
 
 The original documentation is at <https://ml4w.com/os/>.
 
