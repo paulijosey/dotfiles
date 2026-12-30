@@ -32,9 +32,10 @@ PanelWindow {
     // normally, while a click in another window clears it and closes both.
     HyprlandFocusGrab {
         windows: [root]
-        active: root.barExpanded || root.calendarOpen || root.audioMenuOpen
+        active: root.barExpanded || root.calendarOpen || root.audioMenuOpen || root.claudeOpen
         onCleared: {
             root.calendarOpen = false
+            root.claudeOpen = false
             if (root.audioRef)
                 root.audioRef.closeDeviceMenu()
             root.barExpanded = false
@@ -47,10 +48,12 @@ PanelWindow {
     // takes precedence over collapsing the bar (see keyHandler below).
     Shortcut {
         sequence: "Escape"
-        enabled: root.calendarOpen || root.audioMenuOpen
+        enabled: root.calendarOpen || root.audioMenuOpen || root.claudeOpen
         onActivated: {
             if (root.audioMenuOpen)
                 root.audioRef.closeDeviceMenu()
+            else if (root.claudeOpen)
+                root.claudeOpen = false
             else
                 root.calendarOpen = false
         }
@@ -79,7 +82,7 @@ PanelWindow {
         "pill":   { "collapsedWidth": 0, "expandedWidth": 680, "radius": 12, "animationDuration": 350 },
         "modules":{ "left": ["terminal", "workspaces", "clipboard"],
                     "center": ["launcher", "clock", "swaync"],
-                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "systemtray", "logo", "power"] },
+                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "systemtray", "logo", "power"] },
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
@@ -316,6 +319,7 @@ PanelWindow {
     // open (the tray lives in the right area, which the reveal keeps on screen).
     readonly property bool revealed: !autohide || root.pointerHeld
         || root.barExpanded || root.trayMenuOpen || root.calendarOpen
+        || root.claudeOpen
 
     // The pointer's hover, held for bar.hideDelay ms after it leaves. Without the
     // grace period the bar snaps shut on every momentary gap in the hover:
@@ -357,6 +361,21 @@ PanelWindow {
     // of the clock module, drawn inside this window (see CalendarPanel.qml), so
     // the bar carries it rather than depending on a separate calendar window.
     property bool calendarOpen: false
+    // Whether the Claude usage panel is showing, and the module it hangs below.
+    property bool claudeOpen: false
+    property var claudeRef: null
+
+    // Only one panel is open at a time.
+    onClaudeOpenChanged: {
+        if (!claudeOpen)
+            return
+        calendarOpen = false
+        if (audioRef)
+            audioRef.closeDeviceMenu()
+    }
+    onCalendarOpenChanged: if (calendarOpen) claudeOpen = false
+    onAudioMenuOpenChanged: if (audioMenuOpen) claudeOpen = false
+
     property bool audioMenuOpen: false
     // The volume or microphone module that last opened the device menu.
     property var audioRef: null
@@ -525,6 +544,21 @@ PanelWindow {
         }
     }
     Component { id: cPowerProfile; PowerProfileModule {} }
+    Component {
+        id: cClaude
+        ClaudeModule {
+            id: claudeModule
+            onToggleRequested: root.claudeOpen = !root.claudeOpen
+            onCollapsedChanged: Qt.callLater(root.rebuildNavItems)
+            Component.onCompleted: root.claudeRef = claudeModule
+            Component.onDestruction: {
+                if (root.claudeRef !== claudeModule)
+                    return
+                root.claudeRef = null
+                root.claudeOpen = false
+            }
+        }
+    }
 
     readonly property var moduleComponents: ({
         "terminal":   cTerminal,
@@ -539,6 +573,7 @@ PanelWindow {
         "updates":      cUpdates,
         "volume":       cVolume,
         "microphone":   cMicrophone,
+        "claude":       cClaude,
         "battery":      cBattery,
         "powerprofile": cPowerProfile
     })
@@ -643,6 +678,8 @@ PanelWindow {
         // Likewise any module other than the one that opened it closes the device menu.
         if (m && m !== root.audioRef && root.audioRef)
             root.audioRef.closeDeviceMenu()
+        if (m && m !== root.claudeRef)
+            root.claudeOpen = false
         if (m)
             m.activate()
         // Collapse so the keyboard is handed back to the (possibly newly
@@ -790,18 +827,25 @@ PanelWindow {
             width: root.audioMenuOpen ? Math.round(audioOutputPanel.width) : 0
             height: root.audioMenuOpen ? Math.round(audioOutputPanel.height) : 0
         }
+        Region {
+            x: root.claudeOpen ? Math.round(claudePanel.x) : 0
+            y: root.claudeOpen ? Math.round(claudePanel.y) : 0
+            width: root.claudeOpen ? Math.round(claudePanel.width) : 0
+            height: root.claudeOpen ? Math.round(claudePanel.height) : 0
+        }
     }
 
     // A click anywhere in this window that is not on a panel or on a module
-    // closes the calendar and the audio device menu (the focus grab only covers
+    // closes the open panel or audio device menu (the focus grab only covers
     // clicks in other windows). Declared before the pill and the panels so they
     // get the click first.
     MouseArea {
         anchors.fill: parent
-        enabled: root.calendarOpen || root.audioMenuOpen
+        enabled: root.calendarOpen || root.audioMenuOpen || root.claudeOpen
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: {
             root.calendarOpen = false
+            root.claudeOpen = false
             if (root.audioRef)
                 root.audioRef.closeDeviceMenu()
         }
@@ -1071,6 +1115,20 @@ PanelWindow {
         // taken off the panel's own position.
         readonly property int calendarGap: 26
         openY: Math.round(pill.y + pill.height + calendarGap - cardInset)
+    }
+
+    ClaudePanel {
+        id: claudePanel
+        z: 100
+        visible: root.claudeOpen
+        width: implicitWidth
+        height: implicitHeight
+
+        // The module sits in a Loader inside rightArea, so add up the offsets.
+        readonly property Item holder: root.claudeRef ? root.claudeRef.parent : null
+        x: Math.round(Math.max(8, Math.min(root.width - width - 8,
+            pill.x + rightArea.x + (holder ? holder.x + holder.width / 2 : 0) - width / 2)))
+        y: Math.round(pill.y + pill.height + 6)
     }
 
     // This dropdown lives in the statusbar layer surface itself so its rows

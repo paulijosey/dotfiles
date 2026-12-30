@@ -90,6 +90,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 | `hypr/scripts/restore-wallpaper.sh` | sets the wallpaper on displays that come back blank |
 | `ml4w-statusbar/config.json` | status bar height |
 | `quickshell/StatusbarApp/WorkspacesModule.qml` | workspace names in the status bar |
+| `ml4w/scripts/claude-usage` | Claude limits and token use in the status bar; hidden without Claude Code |
 
 The original documentation is at <https://ml4w.com/os/>.
 

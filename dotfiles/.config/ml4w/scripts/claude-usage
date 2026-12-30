@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Print Claude plan limits and local Claude Code token use as JSON for the status bar."""
+
+import json
+import shutil
+import subprocess
+import time
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+
+CACHE = Path.home() / ".cache" / "claude-usage.json"
+PROJECTS = Path.home() / ".claude" / "projects"
+WINDOW_SECONDS = {"session": 5 * 3600, "weekly": 7 * 86400}
+# Too early in a window, the pace says nothing yet.
+MIN_ELAPSED_SHARE = 0.05
+
+
+def limit_label(limit: dict) -> str:
+    if limit["kind"] == "session":
+        return "5 hours"
+    model = ((limit.get("scope") or {}).get("model") or {}).get("display_name")
+    return f"Week, {model}" if model else "Week"
+
+
+def full_at(percent: float, resets_at: float, window: int, now: float) -> float | None:
+    """When the limit is reached at the average pace so far, if that is before the reset."""
+    elapsed = now - (resets_at - window)
+    if not 0 < percent < 100 or elapsed < window * MIN_ELAPSED_SHARE:
+        return None
+    estimate = resets_at - window + elapsed * 100 / percent
+    return estimate if estimate < resets_at else None
+
+
+def fetch_limits(now: float) -> list[dict]:
+    """Ask Claude Code itself, so its login token is never handled here. Uses no tokens."""
+    output = subprocess.run(
+        ["claude", "-p", "/usage", "--output-format", "stream-json", "--verbose",
+         "--no-session-persistence", "--strict-mcp-config", "--settings", '{"disableAllHooks": true}'],
+        cwd=CACHE.parent, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, check=True,
+    ).stdout
+    messages = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+    report = next(m["usage_report"] for m in messages if m.get("usage_report"))
+    limits = []
+    for limit in report["rate_limits"]["limits"]:
+        resets_at = datetime.fromisoformat(limit["resets_at"]).timestamp() if limit["resets_at"] else None
+        limits.append({
+            "kind": limit["kind"],
+            "label": limit_label(limit),
+            "percent": round(limit["percent"]),
+            "resets_at": resets_at,
+            "full_at": full_at(limit["percent"], resets_at, WINDOW_SECONDS[limit["group"]], now) if resets_at else None,
+        })
+    return limits
+
+
+def current_limits(now: float) -> dict:
+    """Fresh limits, or the last known ones marked as stale."""
+    try:
+        result = {"limits": fetch_limits(now), "fetched_at": now}
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, StopIteration):
+        try:
+            return json.loads(CACHE.read_text()) | {"stale": True}
+        except (OSError, ValueError):
+            return {"limits": [], "fetched_at": None, "stale": True}
+    CACHE.write_text(json.dumps(result))
+    return result | {"stale": False}
+
+
+def project_name(cwd: str) -> str:
+    path = Path(cwd.split("/.claude/worktrees/")[0])
+    root = next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
+    return root.name or cwd
+
+
+def local_tokens(now: float) -> dict:
+    """Tokens of the last 7 days from Claude Code's logs, without cache reads."""
+    today = datetime.fromtimestamp(now).astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    first_day = today - timedelta(days=6)
+    # A message is logged once per content block, always with its id; the last entry has the final count.
+    messages = {}
+    for log in PROJECTS.rglob("*.jsonl"):
+        if log.stat().st_mtime < first_day.timestamp():
+            continue
+        with log.open() as lines:
+            for line in lines:
+                if '"usage"' not in line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except ValueError:  # a line still being written
+                    continue
+                if entry.get("type") != "assistant" or not entry["message"].get("usage"):
+                    continue
+                when = datetime.fromisoformat(entry["timestamp"])
+                if when >= first_day:
+                    usage = entry["message"]["usage"]
+                    count = sum(usage.get(key) or 0 for key in
+                                ("input_tokens", "output_tokens", "cache_creation_input_tokens"))
+                    messages[entry["message"]["id"]] = (when, entry.get("cwd", ""), count)
+
+    folders = Counter()
+    for _, cwd, count in messages.values():
+        folders[cwd] += count
+    projects = Counter()
+    for cwd, count in folders.items():
+        projects[project_name(cwd)] += count
+    week = projects.total()
+    return {
+        "today": sum(count for when, _, count in messages.values() if when >= today),
+        "week": week,
+        "projects": [{"name": name, "percent": round(count * 100 / week)}
+                     for name, count in projects.most_common(3) if count],
+    }
+
+
+def main() -> None:
+    if not shutil.which("claude"):
+        print("{}")
+        return
+    now = time.time()
+    CACHE.parent.mkdir(exist_ok=True)
+    print(json.dumps(current_limits(now) | {"tokens": local_tokens(now)}))
+
+
+if __name__ == "__main__":
+    main()
