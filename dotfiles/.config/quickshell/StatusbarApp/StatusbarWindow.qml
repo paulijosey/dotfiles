@@ -523,7 +523,7 @@ PanelWindow {
             }
         }
     }
-    Component { id: cLogo;       Ml4wLogoModule {} }
+    Component { id: cLogo;       MenuModule {} }
     Component { id: cPower;      PowerModule {} }
     Component {
         id: cVolume

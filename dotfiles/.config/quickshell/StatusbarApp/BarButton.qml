@@ -6,7 +6,6 @@ import qs.CustomTheme
 Rectangle {
     id: btn
     property string iconSrc: ""
-    property bool colorize: true
     // Set by the keyboard navigation in StatusbarWindow to highlight the
     // currently selected module.
     property bool focused: false
@@ -23,8 +22,6 @@ Rectangle {
     radius: 15
 
     // Every button gets the same accent-filled circle on hover/selection.
-    // (colorize only controls whether the icon itself is recolored, so the
-    // ML4W logo keeps its own colors while still matching the others.)
     color: btn.active ? Theme.primary : "transparent"
 
     // Fade the accent circle in on hover/selection and out again on leave.
@@ -40,7 +37,7 @@ Rectangle {
         sourceSize.width: 18
         sourceSize.height: 18
         fillMode: Image.PreserveAspectFit
-        layer.enabled: btn.colorize
+        layer.enabled: true
         layer.effect: MultiEffect {
             colorization: 1.0
             colorizationColor: btn.active ? Theme.background : Theme.primary

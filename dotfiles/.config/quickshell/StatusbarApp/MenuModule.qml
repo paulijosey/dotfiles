@@ -1,10 +1,9 @@
 import Quickshell
 import QtQuick
 
-// ML4W logo -> toggles the Sidebar app via IPC.
+// Menu icon -> toggles the Sidebar app via IPC.
 BarButton {
-    iconSrc: Quickshell.env("HOME") + "/.config/ml4w/assets/ml4w.svg"
-    colorize: false
+    iconSrc: "../shared/icons/menu.svg"
     onClicked: {
         Quickshell.execDetached(["qs", "ipc", "call", "sidebar", "toggle"])
     }
