@@ -64,34 +64,6 @@ ColumnLayout {
         textFormat: Text.PlainText
     }
 
-    component TextButton: Rectangle {
-        id: button
-        property string text: ""
-        signal clicked()
-
-        Layout.fillWidth: true
-        implicitHeight: 32
-        radius: 8
-        color: mouse.containsMouse ? Theme.primary : "transparent"
-        border.width: 1
-        border.color: Theme.primary
-        opacity: enabled ? 1 : 0.5
-
-        Label {
-            anchors.centerIn: parent
-            text: button.text
-            color: mouse.containsMouse ? Theme.background : Theme.primary
-        }
-
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: button.clicked()
-        }
-    }
-
     Label {
         text: "Nextcloud"
         font.pixelSize: 15
@@ -134,12 +106,12 @@ ColumnLayout {
         Layout.topMargin: 4
         spacing: 10
 
-        TextButton {
+        PanelButton {
             text: panel.syncing ? "Syncing…" : "Sync now"
             enabled: !panel.syncing && panel.folders.some(f => f.state !== "paused")
             onClicked: syncProc.running = true
         }
-        TextButton {
+        PanelButton {
             text: "Open Nextcloud"
             onClicked: panel.openRequested()
         }

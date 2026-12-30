@@ -26,9 +26,10 @@ Rectangle {
         onOpenRequested: tray.shownItems.find(item => item.id === "Nextcloud")?.activate()
     }
 
-    property bool hideFeishin: false
+    // Ids (their start) of icons that a module of the bar already stands in for.
+    property var hiddenIds: []
     readonly property var shownItems: SystemTray.items.values.filter(item =>
-        !(hideFeishin && item.id.startsWith("feishin")))
+        !hiddenIds.some(id => item.id.startsWith(id)))
 
     // Padding between the icon row and the chip edge. Held at the same value in
     // both palettes — the plate is only painted in light mode, but reserving

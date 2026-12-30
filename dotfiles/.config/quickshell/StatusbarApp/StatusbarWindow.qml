@@ -82,7 +82,7 @@ PanelWindow {
         "pill":   { "collapsedWidth": 0, "expandedWidth": 680, "radius": 12, "animationDuration": 350 },
         "modules":{ "left": ["terminal", "workspaces", "clipboard"],
                     "center": ["launcher", "clock", "swaync"],
-                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "music", "systemtray", "logo", "power"] },
+                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "claude", "music", "systemtray", "network", "logo", "power"] },
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
@@ -361,7 +361,7 @@ PanelWindow {
     // of the clock module, drawn inside this window (see CalendarPanel.qml), so
     // the bar carries it rather than depending on a separate calendar window.
     property bool calendarOpen: false
-    // The module whose panel hangs open below the bar (Claude usage, music, tray), or
+    // The module whose panel hangs open below the bar (Claude usage, music, network, tray), or
     // null. Such a module offers its content as a `panel` component.
     property var dropdownModule: null
     readonly property bool dropdownOpen: dropdownModule !== null
@@ -507,8 +507,10 @@ PanelWindow {
             onNextcloudClicked: root.toggleDropdown(trayModule)
             Component.onDestruction: root.closeDropdown(trayModule)
             chip: root.settings.systemtray.chip
-            // The music module already stands in for Feishin's icon.
-            hideFeishin: Object.values(root.settings.modules).some(group => group.includes("music"))
+            hiddenIds: {
+                let placed = name => Object.values(root.settings.modules).some(group => group.includes(name))
+                return (placed("music") ? ["feishin"] : []).concat(placed("network") ? ["nm-applet"] : [])
+            }
             // Rebuild keyboard navigation when the tray empties or repopulates
             // (it collapses out of the layout when it has no items).
             onCollapsedChanged: Qt.callLater(root.rebuildNavItems)
@@ -569,6 +571,16 @@ PanelWindow {
         }
     }
     Component {
+        id: cNetwork
+        NetworkModule {
+            id: networkModule
+            onClicked: root.toggleDropdown(networkModule)
+            onMenuOpenChanged: root.trayMenuOpen = menuOpen
+            onCollapsedChanged: Qt.callLater(root.rebuildNavItems)
+            Component.onDestruction: root.closeDropdown(networkModule)
+        }
+    }
+    Component {
         id: cMusic
         MusicModule {
             id: musicModule
@@ -599,6 +611,7 @@ PanelWindow {
         "microphone":   cMicrophone,
         "claude":       cClaude,
         "music":        cMusic,
+        "network":      cNetwork,
         "battery":      cBattery,
         "powerprofile": cPowerProfile
     })
@@ -782,7 +795,9 @@ PanelWindow {
     // is sliding fights the animation. The area stays transparent and
     // click-through (see mask), and the reserved zone is computed from
     // reservedHeight, so the extra height costs nothing.
-    readonly property int calendarReserve: calendarPanel.implicitHeight + 40
+    readonly property int calendarReserve: Math.max(calendarPanel.implicitHeight + 40, dropdownReserve)
+    // Room for the tallest dropdown, the network panel with a few VPNs.
+    readonly property int dropdownReserve: 620
     implicitHeight: bandHeight + calendarReserve
 
     // With autohide off the whole band takes pointer input, exactly as before.
