@@ -1,20 +1,20 @@
 -- Display layouts from displays.json (see displays.example.json). A display's place in the list is its number.
 -- The layout with the most connected displays is used.
-local layouts = {} -- { name, displays = { { description, mode, position, scale, rotation, off }, ... } }
+local layouts = {} -- { name, displays = { { description, mode, position, scale, rotation, off, mirror }, ... } }
 
 local fields = [[to_entries[] | .key as $name | .value.displays | to_entries[] |
     [$name, .value.description, .value.mode // "preferred", .value.position // "auto", .value.scale // 1,
-     .value.rotation // 0, .value.off // false] | @tsv]]
+     .value.rotation // 0, .value.off // false, .value.mirror // ""] | @tsv]]
 local jq = io.popen("jq -r '" .. fields .. "' ~/.config/hypr/displays.json")
 for line in jq:lines() do
-    local name, description, mode, position, scale, rotation, off =
-        line:match("^(.-)\t(.-)\t(.-)\t(.-)\t(.-)\t(.-)\t(.-)$")
+    local name, description, mode, position, scale, rotation, off, mirror =
+        line:match("^(.-)\t(.-)\t(.-)\t(.-)\t(.-)\t(.-)\t(.-)\t(.-)$")
     if not layouts[#layouts] or layouts[#layouts].name ~= name then
         table.insert(layouts, { name = name, displays = {} })
     end
     table.insert(layouts[#layouts].displays, {
         description = description, mode = mode, position = position, scale = tonumber(scale),
-        rotation = tonumber(rotation), off = off == "true"
+        rotation = tonumber(rotation), off = off == "true", mirror = mirror
     })
 end
 jq:close()
@@ -32,6 +32,8 @@ local function apply(displays, lit)
             position = display.position,
             scale = display.scale,
             transform = display.rotation // 90,
+            -- Without "none" an earlier mirror stays. While its source is unplugged, a mirror is a normal display.
+            mirror = display.mirror ~= "" and "desc:" .. display.mirror or "none",
             vrr = 0
         })
     end

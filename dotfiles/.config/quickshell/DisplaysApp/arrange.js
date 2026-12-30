@@ -1,11 +1,17 @@
 .pragma library
 
 // Geometry and layout logic of the Displays window. A display is
-// { description, label, modes, mode, scale, rotation, off, recover, x, y };
+// { description, label, modes, mode, scale, rotation, off, mirror, recover, x, y };
+// mirror is the description of the display it repeats, or "";
 // its place in the list is its number.
 
 const SNAP = 80      // pixels within which edges line up
 const MIN_EDGE = 100 // shortest edge two neighbours share, so the pointer can cross
+
+// Displays that are off or repeat another one have no area of their own.
+function hidden(d) {
+    return d.off || d.mirror !== ""
+}
 
 function modeSize(mode) {
     const match = /^(\d+)x(\d+)/.exec(mode)
@@ -61,8 +67,8 @@ function nearestSpot(r, others) {
 
 // Put display `index` next to the others, after it was dragged or turned on.
 function dock(displays, index) {
-    const others = displays.filter((d, i) => i !== index && !d.off).map(rect)
-    if (displays[index].off || others.length === 0)
+    const others = displays.filter((d, i) => i !== index && !hidden(d)).map(rect)
+    if (hidden(displays[index]) || others.length === 0)
         return displays
     const spot = nearestSpot(rect(displays[index]), others)
     return displays.map((d, i) => i === index ? Object.assign({}, d, spot) : d)
@@ -73,7 +79,7 @@ function settle(displays, index) {
     const result = displays.slice()
     const start = rect(displays[index])
     const distance = i => Math.hypot(rect(displays[i]).x - start.x, rect(displays[i]).y - start.y)
-    const order = displays.map((d, i) => i).filter(i => !displays[i].off)
+    const order = displays.map((d, i) => i).filter(i => !hidden(displays[i]))
         .sort((a, b) => distance(a) - distance(b))
     const placed = []
     for (const i of order) {
@@ -83,6 +89,20 @@ function settle(displays, index) {
         placed.push(rect(result[i]))
     }
     return result
+}
+
+// Turn display `index` on or off, or let it mirror another. Displays that mirrored it become normal ones.
+function show(displays, index, off, mirror) {
+    let result = displays.map((d, i) => i === index ? Object.assign({}, d, { off: off, mirror: mirror }) : d)
+    if (hidden(result[index])) {
+        for (let i = 0; i < result.length; i++) {
+            if (result[i].mirror !== result[index].description)
+                continue
+            result[i] = Object.assign({}, result[i], { mirror: "" })
+            result = dock(result, i)
+        }
+    }
+    return settle(dock(result, index), index)
 }
 
 // Hyprland only takes scales that give whole pixels.
@@ -140,6 +160,7 @@ function load(monitors, layouts) {
             scale: live ? Math.round(m.scale * 100) / 100 : saved.scale || 1,
             rotation: live ? m.transform % 4 * 90 : saved.rotation || 0,
             off: !live,
+            mirror: (monitors.find(o => String(o.id) === m.mirrorOf) || { description: "" }).description,
             recover: saved.recover_after_standby === true,
             x: live ? m.x : position ? Number(position[1]) : 0,
             y: live ? m.y : position ? Number(position[2]) : 0
@@ -169,8 +190,9 @@ function output(name, replaces, displays) {
         name: name,
         replaces: replaces,
         displays: displays.map(d => ({
-            description: d.description, mode: d.mode, position: Math.round(d.x) + "x" + Math.round(d.y),
-            scale: d.scale, rotation: d.rotation, off: d.off, recover_after_standby: d.recover
+            description: d.description, mode: d.mode,
+            position: d.mirror !== "" ? "auto" : Math.round(d.x) + "x" + Math.round(d.y),
+            scale: d.scale, rotation: d.rotation, off: d.off, mirror: d.mirror, recover_after_standby: d.recover
         }))
     }
 }

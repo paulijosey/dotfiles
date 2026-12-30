@@ -55,9 +55,12 @@ FloatingWindow {
         displays = Arrange.settle(displays, selected)
     }
 
-    function setOff(off: bool): void {
-        change(selected, { off: off })
-        displays = Arrange.settle(Arrange.dock(displays, selected), selected)
+    function show(off: bool, mirror: string): void {
+        displays = Arrange.show(displays, selected, off, mirror)
+    }
+
+    function note(d: var): string {
+        return d.off ? " (off)" : d.mirror !== "" ? " (mirrors " + (displays.findIndex(o => o.description === d.mirror) + 1) + ")" : ""
     }
 
     // Swap places with the display that has this number.
@@ -195,7 +198,7 @@ FloatingWindow {
 
             // Desktop area shown, fitted into the canvas. Stays put during a drag.
             readonly property var bounds: {
-                let r = root.displays.filter(d => !d.off).map(Arrange.rect)
+                let r = root.displays.filter(d => !Arrange.hidden(d)).map(Arrange.rect)
                 if (r.length === 0)
                     return { x: 0, y: 0, w: 1920, h: 1080 }
                 let x = Math.min(...r.map(a => a.x)), y = Math.min(...r.map(a => a.y))
@@ -214,7 +217,7 @@ FloatingWindow {
                     readonly property var area: Arrange.rect(modelData)
                     readonly property bool chosen: index === root.selected
 
-                    visible: !modelData.off
+                    visible: !Arrange.hidden(modelData)
                     x: canvas.originX + area.x * canvas.zoom
                     y: canvas.originY + area.y * canvas.zoom
                     z: dragArea.drag.active ? 1 : 0
@@ -273,7 +276,7 @@ FloatingWindow {
         Choice {
             Layout.alignment: Qt.AlignHCenter
             enabled: !root.trying
-            options: root.displays.map((d, i) => ({ text: (i + 1) + "  " + d.label + (d.off ? " (off)" : ""), value: i }))
+            options: root.displays.map((d, i) => ({ text: (i + 1) + "  " + d.label + root.note(d), value: i }))
             value: root.selected
             onPicked: value => root.selected = value
         }
@@ -322,17 +325,27 @@ FloatingWindow {
             Choice {
                 Layout.fillWidth: true
                 // The last lit display can't be turned off
-                enabled: root.current !== null && (root.current.off || root.displays.filter(d => !d.off).length > 1)
+                enabled: root.current !== null && (Arrange.hidden(root.current) || root.displays.filter(d => !Arrange.hidden(d)).length > 1)
                 opacity: enabled ? 1 : 0.5
                 options: [{ text: "On", value: false }, { text: "Off", value: true }]
                 value: root.current?.off ?? false
-                onPicked: value => root.setOff(value)
+                onPicked: value => root.show(value, "")
             }
             Label { text: "After standby" }
             Choice {
                 options: [{ text: "Normal", value: false }, { text: "Restart display", value: true }]
                 value: root.current?.recover ?? false
                 onPicked: value => root.change(root.selected, { recover: value })
+            }
+
+            Label { text: "Mirror" }
+            Choice {
+                Layout.columnSpan: 3
+                options: [{ text: "None", value: "" }].concat(root.displays
+                    .map((d, i) => ({ text: (i + 1) + "  " + d.label, value: d.description, display: d }))
+                    .filter((o, i) => i !== root.selected && !Arrange.hidden(o.display)))
+                value: root.current?.mirror ?? ""
+                onPicked: value => root.show(value === "" && root.current.off, value)
             }
         }
 

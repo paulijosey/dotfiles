@@ -18,7 +18,7 @@ CONFIG = Path.home() / ".config/hypr/displays.json"
 BACKUP = CONFIG.with_name("displays.json.bak")
 ANSWER_SECONDS = 15
 # Displays are applied and listed with these fields; false, 0 and unset ones are left out of the file.
-FIELDS = ("description", "mode", "position", "scale", "rotation", "off", "recover_after_standby")
+FIELDS = ("description", "mode", "position", "scale", "rotation", "off", "mirror", "recover_after_standby")
 
 
 def hyprctl(*args: str) -> str:
@@ -35,17 +35,21 @@ def lua_string(text: str) -> str:
 
 
 def lua_display(display: dict) -> str:
-    return ("{{ description = {}, mode = {}, position = {}, scale = {}, rotation = {:d}, off = {} }}".format(
+    return ("{{ description = {}, mode = {}, position = {}, scale = {}, rotation = {:d}, off = {}, mirror = {} }}".format(
         lua_string(display["description"]), lua_string(display["mode"]), lua_string(display["position"]),
-        float(display["scale"]), display["rotation"], "true" if display["off"] else "false"))
+        float(display["scale"]), display["rotation"], "true" if display["off"] else "false",
+        lua_string(display["mirror"])))
 
 
 def check(layout: dict) -> None:
     name = layout["name"]
     if not name or not name.isprintable():
         raise ValueError("the layout needs a name")
-    if all(display["off"] for display in layout["displays"]):
+    shown = {display["description"] for display in layout["displays"] if not display["off"] and not display["mirror"]}
+    if not shown:
         raise ValueError("at least one display has to stay on")
+    if any(display["mirror"] and display["mirror"] not in shown for display in layout["displays"]):
+        raise ValueError("only a display that is on can be mirrored")
 
 
 def merge(layouts: dict, layout: dict) -> dict:
