@@ -34,6 +34,15 @@ hl.window_rule({
     size = "700 640"
 })
 
+-- Displays window (Quickshell)
+hl.window_rule({
+    name = "displays",
+    match = {class = "org.quickshell", title = "Displays"},
+    float = true,
+    center = true,
+    size = "820 640"
+})
+
 -- ML4W Dock Settings (Quickshell dock dialog)
 hl.window_rule({
     name = "ml4w-dock-settings",

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Backend of the Displays window: show the display setup, or try a layout and save it.
+
+display-layout show   print the connected monitors and the saved layouts as JSON
+display-layout try    read a layout as one line of JSON from stdin and apply it. The next line decides:
+                      "save" writes it to displays.json, anything else or no answer goes back.
+"""
+
+import json
+import os
+import select
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path.home() / ".config/hypr/displays.json"
+BACKUP = CONFIG.with_name("displays.json.bak")
+ANSWER_SECONDS = 15
+# Displays are applied and listed with these fields; false, 0 and unset ones are left out of the file.
+FIELDS = ("description", "mode", "position", "scale", "rotation", "off", "recover_after_standby")
+
+
+def hyprctl(*args: str) -> str:
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=10, check=True).stdout
+
+
+def load_layouts() -> dict:
+    return json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+
+
+def lua_string(text: str) -> str:
+    return '"' + "".join(c if c.isalnum() or c in " .-_@" else "".join(f"\\{b:03d}" for b in c.encode())
+                         for c in text) + '"'
+
+
+def lua_display(display: dict) -> str:
+    return ("{{ description = {}, mode = {}, position = {}, scale = {}, rotation = {:d}, off = {} }}".format(
+        lua_string(display["description"]), lua_string(display["mode"]), lua_string(display["position"]),
+        float(display["scale"]), display["rotation"], "true" if display["off"] else "false"))
+
+
+def check(layout: dict) -> None:
+    name = layout["name"]
+    if not name or not name.isprintable():
+        raise ValueError("the layout needs a name")
+    if all(display["off"] for display in layout["displays"]):
+        raise ValueError("at least one display has to stay on")
+
+
+def merge(layouts: dict, layout: dict) -> dict:
+    """The layouts with this one added, or put in place of the one named in "replaces"."""
+    name, replaces = layout["name"], layout.get("replaces")
+    if name in layouts and name != replaces:
+        raise ValueError(f'"{name}" is already used for other displays')
+    displays = [{field: display[field] for field in FIELDS
+                 if display.get(field) and not (field == "scale" and display[field] == 1)}
+                for display in layout["displays"]]
+    # Displays of the replaced layout that aren't plugged in right now keep their place
+    connected = {display["description"] for display in displays}
+    for index, display in enumerate(layouts.get(replaces, {}).get("displays", [])):
+        if display["description"] not in connected:
+            displays.insert(index, display)
+    entry = {**layouts.get(replaces, {}), "displays": displays}
+    if replaces not in layouts:
+        return {**layouts, name: entry}
+    return {(name if key == replaces else key): (entry if key == replaces else value)
+            for key, value in layouts.items()}
+
+
+def dump(layouts: dict) -> str:
+    """JSON with one display per line, like displays.example.json."""
+    blocks = []
+    for name, layout in layouts.items():
+        lines = []
+        for key, value in layout.items():
+            if key == "displays":
+                rows = ",\n".join("            { " + json.dumps(d, ensure_ascii=False)[1:-1] + " }" for d in value)
+                lines.append(f'        "displays": [\n{rows}\n        ]')
+            else:
+                lines.append(f"        {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}")
+        blocks.append(f"    {json.dumps(name, ensure_ascii=False)}: {{\n" + ",\n".join(lines) + "\n    }")
+    return "{\n" + ",\n".join(blocks) + "\n}\n"
+
+
+def write_private(path: Path, text: str) -> None:
+    """Replace the file in one step; it holds serial numbers, so only the user may read it."""
+    temporary = path.with_name(path.name + ".new")
+    temporary.unlink(missing_ok=True)
+    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+        file.write(text)
+    temporary.replace(path)
+
+
+def save(layout: dict) -> None:
+    text = dump(merge(load_layouts(), layout))
+    if CONFIG.exists():
+        write_private(BACKUP, CONFIG.read_text())
+    write_private(CONFIG, text)
+
+
+def try_layout() -> None:
+    layout = json.loads(sys.stdin.readline())
+    check(layout)
+    merge(load_layouts(), layout)  # fail before anything changes on screen
+    displays = ", ".join(lua_display(display) for display in layout["displays"])
+    try:
+        answer = hyprctl("eval", f'require("layouts").preview({{ {displays} }})').strip()
+        if answer != "ok":
+            raise ValueError(answer)
+        ready, _, _ = select.select([sys.stdin], [], [], ANSWER_SECONDS)
+        if ready and sys.stdin.readline().strip() == "save":
+            save(layout)
+            print("saved")
+    finally:
+        hyprctl("reload")
+
+
+def main() -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that `finally` goes back
+    if sys.argv[1:] == ["show"]:
+        print(json.dumps({"monitors": json.loads(hyprctl("monitors", "all", "-j")), "layouts": load_layouts()}))
+    elif sys.argv[1:] == ["try"]:
+        try:
+            try_layout()
+        except ValueError as error:
+            sys.exit(str(error))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

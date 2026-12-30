@@ -79,7 +79,7 @@ typings/
 .env.test
 
 # monitor layouts with serial numbers
-dotfiles/.config/hypr/displays.json
+dotfiles/.config/hypr/displays.json*
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache

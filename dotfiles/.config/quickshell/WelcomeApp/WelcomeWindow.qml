@@ -136,7 +136,7 @@ FloatingWindow {
                 ML4WMenuItem { 
                     text: qsTr("Monitors");
                     onClicked: { 
-                        Quickshell.execDetached(["nwg-displays"]) 
+                        Quickshell.execDetached(["qs", "ipc", "call", "displays", "open"]) 
                     }
                 }
                 ML4WMenuItem { 
@@ -497,7 +497,7 @@ FloatingWindow {
                             text: "Monitors"
 
                             onClicked: {
-                                Quickshell.execDetached(["nwg-displays"])
+                                Quickshell.execDetached(["qs", "ipc", "call", "displays", "open"])
                             }
 
                             background: Rectangle {

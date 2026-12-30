@@ -18,12 +18,11 @@ You need an Arch-based system (Arch, CachyOS) with a normal user that can use `s
 ```sh
 sudo pacman -S --needed git
 git clone --depth 1 https://github.com/paulijosey/dotfiles.git
-cp dotfiles/dotfiles/.config/hypr/displays.example.json dotfiles/dotfiles/.config/hypr/displays.json
 ./dotfiles/install.sh
 ```
 
 `displays.json` holds the monitor layouts, which include serial numbers, so git ignores it. Copy it over from another
-machine, or fill it in after the first login (see below).
+machine to `dotfiles/dotfiles/.config/hypr/`, or set up the displays after the first login (see below).
 
 The script updates the system and installs Hyprland, the ML4W packages, HyprMod, Docker, PipeWire, KWallet, Brave,
 Slack, Signal and Nextcloud. Docker starts at boot and your user is added to the `docker` group, which gives it
@@ -35,12 +34,12 @@ Reboot and choose **Hyprland** on the login screen, not the "uwsm-managed" entry
 
 ### Adjust to the machine
 
-- **Displays:** `~/.config/hypr/displays.json` has one layout per place, such as `work` and `home`. List the displays in
-  the order they should be numbered, with the `description` from `hyprctl monitors`, the mode and the position. Then run
-  `hyprctl reload`. The layout with the most connected monitors is used. Monitors that aren't listed get the lowest free
-  number. Don't use `nwg-displays`: it overwrites `monitors.lua`.
-- **Black screen after standby:** `"recover_after_standby": true` makes `~/.config/hypr/scripts/recover-display.sh` turn
-  that display off and on again, as a workaround for a monitor behind a WD19 dock.
+- **Displays:** open the sidebar and click **Displays**. Arrange the connected monitors, give the layout a name such as
+  `work` or `home`, then **Try** and **Save**. This adds it to `~/.config/hypr/displays.json`, which can also be edited by
+  hand (see `displays.example.json`; run `hyprctl reload` afterwards). The layout with the most connected monitors is
+  used. Monitors that aren't listed get the lowest free number. Don't use `nwg-displays`: it overwrites `monitors.lua`.
+- **Black screen after standby:** set **After standby** to **Restart display** for a monitor that stays black. It is then
+  turned off and on again, as a workaround for a monitor behind a WD19 dock.
 - **`startx` in the shell profile:** if the profile starts X on tty1, remove that line. Otherwise it can start instead
   of Hyprland when you log in through SDDM.
 
@@ -85,6 +84,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 |---|---|
 | `hypr/custom.lua` | shortcuts, apps started at login and their displays, gaps, volume keys |
 | `hypr/displays.lua` | workspaces per display (`2-1` = display 2, workspace 1), restored after a replug |
+| `quickshell/DisplaysApp/DisplaysWindow.qml` | window for arranging displays; saves to `displays.json` |
 | `hypr/displays.json` | monitor layouts per place, not in git; `displays.example.json` is the template |
 | `hypr/gestures.lua` | touchpad gestures |
 | `hypr/scripts/restore-wallpaper.sh` | sets the wallpaper on displays that come back blank |

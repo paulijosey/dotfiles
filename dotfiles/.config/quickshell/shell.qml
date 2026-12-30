@@ -6,6 +6,7 @@ import "WelcomeApp"
 import "SidebarApp"
 import "WallpaperApp"
 import "StatusbarApp"
+import "DisplaysApp"
 import "CustomTheme"
 
 ShellRoot {
@@ -31,6 +32,7 @@ ShellRoot {
     }
 
     WelcomeWindow {}
+    DisplaysWindow {}
     SidebarWindow {}
     WallpaperWindow {}
     WallpaperCarousel {}

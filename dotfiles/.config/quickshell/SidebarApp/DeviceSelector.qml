@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import qs.CustomTheme
 
-// Dropdown for choosing a default audio device.
+// Dropdown, made for choosing a default audio device.
 ComboBox {
     id: selector
 
@@ -59,7 +59,7 @@ ComboBox {
     popup: Popup {
         y: selector.height + 4
         width: selector.width
-        implicitHeight: contentItem.implicitHeight
+        implicitHeight: Math.min(contentItem.implicitHeight + 2 * padding, 300)
         padding: 4
 
         background: Rectangle {

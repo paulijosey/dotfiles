@@ -299,7 +299,7 @@ PanelWindow {
 
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.primary; opacity: 0.3 }
 
-            // --- THREE BUTTONS ROW ---
+            // --- BUTTONS ROW ---
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -317,6 +317,13 @@ PanelWindow {
                         root.isOpen = false
                         // Quickshell.execDetached(["kitty", "--class", "dotfiles-floating", "-e", "ml4w-dotfiles-settings", "com.ml4w.dotfiles"])
                         Quickshell.execDetached(["bash", "-c", "qs -p " + Quickshell.env("HOME") + "/.local/share/ml4w-dotfiles-settings/quickshell ipc call settings toggle"])
+                    }
+                }
+                ML4WButton {
+                    text: "Displays"
+                    onClicked: {
+                        root.isOpen = false
+                        Quickshell.execDetached(["qs", "ipc", "call", "displays", "open"])
                     }
                 }
                 ML4WButton {
