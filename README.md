@@ -101,6 +101,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 | `Super+Shift+H` / `L` | focus the display on the left / right |
 | `Super+Shift+Left` / `Right` | move window to the display on the left / right |
 | `Super+Alt+H` / `L` | make window narrower / wider |
+| `Alt+J` / `K` | scroll down / up under the mouse pointer; hold to keep scrolling |
 
 `Super+Ctrl+K` shows all of them.
 

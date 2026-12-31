@@ -97,5 +97,33 @@ hl.bind("SUPER + SHIFT + right", hl.dsp.window.move({ monitor = "r" }), { descri
 hl.bind("SUPER + ALT + H", hl.dsp.window.resize({ x = -100, y = 0, relative = true }), { repeating = true, description = "Reduce window width" })
 hl.bind("SUPER + ALT + L", hl.dsp.window.resize({ x = 100, y = 0, relative = true }), { repeating = true, description = "Increase window width" })
 
+-- Alt+J/K scroll whatever is under the mouse pointer, continuously while held.
+-- Hyprland ends its own key repeat at every scroll event, so a timer repeats instead.
+local scroll_timer
+local function stop_scrolling()
+    if scroll_timer then scroll_timer:set_enabled(false) end
+    scroll_timer = nil
+end
+local function scroll(amount)
+    hl.exec_cmd("wlrctl pointer scroll " .. amount .. " 0")
+end
+for key, direction in pairs({ J = 1, K = -1 }) do
+    hl.bind("ALT + " .. key, function()
+        stop_scrolling()
+        -- Full-screen terminal programs ignore the wheel while Alt is down, so hide Alt from them
+        local window = hl.get_active_window()
+        if window and window.class == "kitty" then
+            hl.dispatch(hl.dsp.send_key_state({ mods = "", key = "ALT_L", state = "up" }))
+        end
+        scroll(15 * direction)
+        scroll_timer = hl.timer(function()
+            scroll(5 * direction)
+            scroll_timer:set_timeout(33)
+        end, { timeout = 300, type = "repeat" })
+    end, { description = direction == 1 and "Scroll down" or "Scroll up" })
+    -- transparent: else it is skipped after a scroll event or when Alt is released first
+    hl.bind(key, stop_scrolling, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
+end
+
 -- Workspace numbering per display, its shortcuts, and restoring after a replug
 require("displays")

@@ -24,7 +24,7 @@ if [ -z "$aur" ]; then
     (cd "$work/yay-bin" && makepkg -si)
     aur=yay
 fi
-"$aur" -S --needed brave-bin slack-desktop hyprmod
+"$aur" -S --needed brave-bin slack-desktop hyprmod wlrctl
 
 echo ":: Setting up Docker"
 sudo systemctl enable docker.service
