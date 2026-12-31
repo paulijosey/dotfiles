@@ -25,7 +25,7 @@ Rectangle {
     readonly property color contentColor: active
         ? Theme.background : Theme.levelColor(percent)
 
-    implicitWidth: row.implicitWidth + 6
+    implicitWidth: Math.max(30, row.implicitWidth + 6)
     implicitHeight: 30
     radius: 15
     color: active ? Theme.primary : "transparent"
@@ -60,6 +60,7 @@ Rectangle {
 
         Text {
             Layout.alignment: Qt.AlignVCenter
+            visible: text !== ""
             text: button.text
             color: button.contentColor
             font.family: Theme.fontFamily

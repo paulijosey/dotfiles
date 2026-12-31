@@ -82,7 +82,7 @@ PanelWindow {
         "pill":   { "collapsedWidth": 0, "expandedWidth": 680, "radius": 12, "animationDuration": 350 },
         "modules":{ "left": ["terminal", "workspaces", "clipboard"],
                     "center": ["launcher", "clock", "swaync"],
-                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "memory", "claude", "music", "systemtray", "network", "logo", "power"] },
+                    "right": ["updates", "battery", "powerprofile", "volume", "microphone", "memory", "claude", "messages", "music", "systemtray", "network", "logo", "power"] },
         "border": { "width": 2, "colorTop": "", "colorBottom": "" },
         "opacity":{ "collapsed": 0.6, "expanded": 0.8 },
         "clock":  { "format": "HH:mm", "dateFormat": "ddd, dd MMM", "calendarCommand": "" },
@@ -589,6 +589,14 @@ PanelWindow {
         }
     }
     Component {
+        id: cMessages
+        MessagesModule {
+            id: messagesModule
+            onClicked: root.toggleDropdown(messagesModule)
+            Component.onDestruction: root.closeDropdown(messagesModule)
+        }
+    }
+    Component {
         id: cMusic
         MusicModule {
             id: musicModule
@@ -619,6 +627,7 @@ PanelWindow {
         "microphone":   cMicrophone,
         "memory":       cMemory,
         "claude":       cClaude,
+        "messages":     cMessages,
         "music":        cMusic,
         "network":      cNetwork,
         "battery":      cBattery,
