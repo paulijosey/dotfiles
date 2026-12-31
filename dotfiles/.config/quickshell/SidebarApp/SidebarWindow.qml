@@ -1259,6 +1259,12 @@ PanelWindow {
                             Item { implicitWidth: 28 }
                         }
 
+                        // --- FAN LIGHTS ---
+                        FanLights {
+                            Layout.fillWidth: true
+                            isOpen: root.isOpen
+                        }
+
                         // --- FASTFETCH ---
                         RowLayout {
                             Layout.fillWidth: true

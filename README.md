@@ -118,6 +118,7 @@ Don't use the ML4W install commands from ml4w.com on this setup, because they re
 | `ml4w-statusbar/config.json` | status bar height |
 | `quickshell/StatusbarApp/WorkspacesModule.qml` | workspace names in the status bar |
 | `ml4w/scripts/claude-usage` | Claude limits and token use in the status bar; hidden without Claude Code |
+| `quickshell/SidebarApp/FanLights.qml` | fan LED mode in the sidebar (System); hidden without `~/.scripts/paul-fan-led` |
 | `quickshell/StatusbarApp/Messengers.qml` | unread Signal and Slack messages in the status bar |
 | `quickshell/StatusbarApp/MusicPanel.qml` | current song, cover and playback buttons, for any music player or browser |
 | `quickshell/StatusbarApp/NextcloudPanel.qml` | Nextcloud folders, their sync state and a "Sync now" button |
