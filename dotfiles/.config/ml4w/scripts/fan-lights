@@ -1,23 +1,49 @@
 #!/usr/bin/env python3
-"""Set the LED mode of the case fans through ~/.scripts/paul-fan-led and remember it.
+"""Set the LED mode of case fans on a Corsair Lighting Node and remember it.
 
-Usage: fan-lights MODE     a mode of paul-fan-led, or "wallpaper" for the wallpaper's colors
+Usage: fan-lights MODE     one of the modes below, or "wallpaper" for the wallpaper's colors
+       fan-lights get      print the mode; fails without liquidctl or the controller
        fan-lights refresh  follow a changed wallpaper; does nothing in the other modes
 """
 
 import colorsys
 import fcntl
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path.home() / ".scripts/paul-fan-led"
 WALLPAPER = Path.home() / ".cache/ml4w/hyprland-dotfiles/current_wallpaper"  # holds the image's path
 # The mode, followed by its two colors for "wallpaper". The controller can't report it.
 STATE = Path.home() / ".local/state/fan-led"
 
 MIN_HUE_DISTANCE = 90  # degrees on the color wheel
 MIN_SHARE = 0.02  # of the strongest hue; less is noise
+
+LIQUIDCTL = ["liquidctl", "--match", "lighting node"]
+TEAL = "50d0d0"
+PINK = "ff1470"
+ALL_LEDS = ["--start-led", "1", "--maximum-leds", "48"]
+SECOND_FAN = ["--start-led", "16", "--maximum-leds", "16"]
+
+
+def two_colors(first: str, second: str) -> list[list[str]]:
+    return [["fixed", first, *ALL_LEDS], ["fixed", second, *SECOND_FAN]]
+
+
+# The liquidctl color commands of each mode
+MODES = {
+    "off": [["off"]],
+    "on": two_colors(TEAL, PINK),
+    "teal": [["fixed", TEAL, *ALL_LEDS]],
+    "pink": [["fixed", PINK, *ALL_LEDS]],
+    "amd": [["fixed", "ff0000", *ALL_LEDS]],
+    "wave": [["color_wave", TEAL, PINK, *ALL_LEDS]],
+    "pulse": [["color_pulse", TEAL, PINK, *ALL_LEDS]],
+    "shift": [["color_shift", TEAL, PINK, *ALL_LEDS]],
+    "rainbow": [["rainbow", *ALL_LEDS]],
+    "rainbow2": [["rainbow2", *ALL_LEDS]],
+}
 
 
 def led_color(hue: int) -> str:
@@ -52,10 +78,28 @@ def wallpaper_colors() -> list[str]:
     return [led_color(first), led_color(second)]
 
 
+def controller_found() -> bool:
+    if not shutil.which("liquidctl"):
+        return False
+    return bool(subprocess.run([*LIQUIDCTL, "list"], capture_output=True, text=True).stdout.strip())
+
+
+def apply(commands: list[list[str]]) -> None:
+    for command in commands:
+        result = subprocess.run([*LIQUIDCTL, "set", "led1", "color", *command], capture_output=True, text=True)
+        if result.returncode != 0:
+            sys.exit(result.stderr.strip() or "liquidctl failed")
+
+
 def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
+    if len(sys.argv) != 2 or sys.argv[1] not in (*MODES, "wallpaper", "get", "refresh"):
+        sys.exit(f"{__doc__}\nModes: {', '.join(MODES)}")
     mode = sys.argv[1]
+    if mode == "get":
+        if not controller_found():
+            sys.exit(1)
+        print(STATE.read_text().split(" ")[0].strip() if STATE.exists() else "")
+        return
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with STATE.open("a+") as state:
         fcntl.flock(state, fcntl.LOCK_EX)  # one command at a time reaches the controller
@@ -67,13 +111,11 @@ def main() -> None:
             wanted = ["wallpaper", *wallpaper_colors()]
             if mode == "refresh" and wanted == current:
                 return
-            args = ["custom", *wanted[1:]]
+            commands = two_colors(*wanted[1:])
         else:
-            args = wanted = [mode]
-        result = subprocess.run([SCRIPT, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        # The script's exit code is 1 even on success, so any output counts as the error
-        if result.stdout.strip():
-            sys.exit(result.stdout.strip())
+            wanted = [mode]
+            commands = MODES[mode]
+        apply(commands)
         state.truncate(0)
         state.write(" ".join(wanted) + "\n")
 

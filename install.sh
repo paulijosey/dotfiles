@@ -16,7 +16,7 @@ echo ":: Installing packages"
 # libpulse provides pactl for the volume keys. kwallet-pam unlocks the saved app logins at login.
 sudo pacman -Syu --needed base-devel git make curl jq python gum hyprland libpulse playerctl rofi-emoji \
     pipewire-pulse pipewire-alsa wireplumber kwallet kwallet-pam nextcloud-client feishin signal-desktop \
-    docker docker-compose docker-buildx
+    docker docker-compose docker-buildx liquidctl
 
 aur=$(command -v yay || command -v paru || true)
 if [ -z "$aur" ]; then

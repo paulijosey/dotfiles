@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import qs.CustomTheme
 
 // LED mode of the case fans, set through ml4w/scripts/fan-lights.
-// Hidden without ~/.scripts/paul-fan-led, which that script runs.
+// Hidden without liquidctl or a supported controller.
 RowLayout {
     id: root
 
@@ -13,15 +13,15 @@ RowLayout {
     property bool available: false
     property string mode: ""
 
-    readonly property string home: Quickshell.env("HOME")
+    readonly property string script: Quickshell.env("HOME") + "/.config/ml4w/scripts/fan-lights"
 
     visible: available
 
     Process {
-        command: ["sh", "-c", "[ -x ~/.scripts/paul-fan-led ] && command -v liquidctl >/dev/null || exit 1; cat ~/.local/state/fan-led 2>/dev/null; exit 0"]
+        command: [root.script, "get"]
         running: root.isOpen
         stdout: StdioCollector {
-            onStreamFinished: if (!apply.running) root.mode = this.text.trim().split(" ")[0]
+            onStreamFinished: if (!apply.running) root.mode = this.text.trim()
         }
         onExited: code => root.available = code === 0
     }
@@ -29,7 +29,7 @@ RowLayout {
     Process {
         id: apply
         command: ["sh", "-c", "err=$(\"$1\" \"$2\" 2>&1) || { notify-send 'Fan lights' \"$err\"; exit 1; }",
-            "sh", root.home + "/.config/ml4w/scripts/fan-lights", selector.requested]
+            "sh", root.script, selector.requested]
         onExited: code => {
             if (code === 0)
                 root.mode = selector.requested
